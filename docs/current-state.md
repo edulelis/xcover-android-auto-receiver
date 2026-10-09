@@ -2,7 +2,7 @@
 title: Canonical installed state
 status: current
 last_verified: 2026-08-06
-last_updated: 2026-08-06
+last_updated: 2026-09-04
 audience: operators, maintainers, and LLM agents
 ---
 
@@ -29,9 +29,12 @@ This file is the source of truth for what is currently installed, configured, ve
 |---|---|---|
 | Active app label | `Open Headunit TPMS` | Verified with `aapt` and on-device install |
 | Active package | `com.andrerinas.headunitrevived.hfpslc` | Verified |
-| Version | `3.2.0-hfp-slc`, version code 95 | Verified |
-| Installed APK SHA-256 | `c6703403548542bc80ad881f814fd1b6e6e22576742d8649f4aec391f7090f81` | Verified from the exact `v0.3.0` clean patch candidate, local artifact, and installed package |
-| Public receiver release | `v0.3.0` | Exact candidate verified on the physical receiver |
+| Version | `3.2.0-hfp-slc`, version code **99** currently installed; **rollback to v0.3.0 (vc95) pending** — the device was unreachable (away from home Wi-Fi) when the owner shelved the fuel feature on 2026-10-06 | Verified on-device after `install -r` on 2026-09-04 |
+| Local lite build artifact | `tmp/ohu-proof/.../com.andrerinas.headunitrevived.hfpslc_3.2.0-hfp-slc_debug.apk` (not versioned; reproducible from patches) | Digest matches installed |
+| Rollback command | `adb -s <serial> install -r tmp/release/v0.3.0/open-headunit-tpms-xcover-v0.3.0-debug.apk` then relaunch the app | Restores the published release; preserves settings and launcher role |
+
+| Public receiver release | `v0.3.0` (version code 95) | Superseded on-device on 2026-09-04; exact candidate remains published as the rollback reference. On-device `v0.3.0` verification history (projection, reconnection, launcher) applies to the same patch lineage; the vc97 delta is fuel-overlay-only and unit-tested, with on-device projection re-check pending the next ride |
+| Rollback to release | Install [`tmp/release/v0.3.0/open-headunit-tpms-xcover-v0.3.0-debug.apk`](../tmp/release/v0.3.0/open-headunit-tpms-xcover-v0.3.0-debug.apk) with `adb install -r` | Local artifact verified; note `tmp/` is not versioned source |
 | Official Open Headunit | installed but disabled as rollback | Verified in cleanup record |
 | HeadlessUnit | installed but disabled; not in the validated path | Historical/rollback |
 | App default language | English base resources; system locale selected by default | Verified by resources and locale test |
@@ -78,8 +81,8 @@ Brightness 255 and Samsung Extra Brightness are intentionally retained because d
 ## Dedicated home and copy
 
 - **Installed:** the home shows Android Auto, TPMS, audio output role, receiver settings, a native **Apps** action, and the olive motorcycle image.
-- The receiver is the Android `HOME` application. **Apps** is anchored at the left of the 66 dp bottom bar; **Connect** is anchored at the right. Both are 48 dp high with 9 dp top/bottom and matching 9 dp outer insets.
-- **Apps** opens a receiver-owned two-column drawer. **System settings** is its pinned first item; other enabled launchable apps flow left-to-right and top-to-bottom in alphabetical order. Each card centers its icon and label together. The header has only a Back action: both that action and Android Back return to receiver home, while Android Back from System Settings returns to the drawer first. One UI Home is not a daily navigation route.
+- The receiver app is selected as Android's default `HOME` app. **Apps** is anchored at the left of the 66 dp bottom bar; **Connect** is anchored at the right. Both are 48 dp high with 9 dp top/bottom and matching 9 dp outer insets.
+- **Apps** opens the receiver app's built-in two-column drawer. **System settings** is its pinned first item; other enabled launchable apps flow left-to-right and top-to-bottom in alphabetical order. Each card centers its icon and label together. The header has only a Back action: both that action and Android Back return to receiver home, while pressing Back from System Settings returns to the drawer first. One UI Home is not a daily navigation route.
 - The idle state does not render `READY` or `PRONTO`. `Connecting…` and `Return` are expressed only through the Android Auto button, with localized accessible state copy.
 - App-drawer and System Settings routes open directly, without parked-use confirmation dialogs.
 - The rejected clock, power, charge, and battery-temperature dashboard is not present in the installed build.
@@ -109,6 +112,31 @@ Brightness 255 and Samsung Extra Brightness are intentionally retained because d
 | High temperature threshold | `≥ 80 °C`, provisional |
 
 Do not treat provisional thresholds as motorcycle tire specifications. Calibrate them separately for front and rear tires after the physical sensors arrive and are compared with a known gauge.
+
+## TPMS — REMOVED from the product 2026-10-06
+
+The purchased LEEPEE kit never advertised BLE even with the manufacturer's own MotorCare app; the owner decided to remove the entire TPMS feature (pairing, cards, alerts, rain-adjacent overlay) from the build. The map-only v0.4.0 candidate contains no TPMS code. The implementation remains in Git history and in the published v0.3.0 release lineage. `docs/tpms-integration.md` is kept as the historical record.
+
+## Fuel overlay (OBD2) — SHELVED 2026-10-06
+
+| Item | State | Evidence level |
+| --- | --- | --- |
+| Fuel overlay feature (ELM327 client, overlay, settings) | Implemented; Provisional | Clean-patch build from `patches/`; unit suite green (122 tests) |
+| Installed on the receiver | Installed 2026-09-04 (Configured) | versionCode 97 installed with `install -r`; installed digest matches ledger; settings and TPMS assignments preserved |
+| Consumption self-learning (fuel deltas x speed integration, persisted) | Implemented; Provisional | `FuelLearningEngineTest` green; depends on the bike answering PIDs 0x2F and 0x0D |
+| Overlay rendering over projection | Verified on emulator | `artifacts/ui/fuel-overlay-emulator-t0.png`, `...-t30.png` via the `ENABLE_DEDICATED_TESTS` simulation hook |
+| Settings screen and persistence | Verified on emulator | Config saved and read back; defaults 18.2 L tank, 4.6 L/100 km |
+| BLE ELM327 against a real adapter | Pending | Requires the physical adapter |
+| Fuel level PID 0x2F support on the Tracer ECU | Pending | Unconfirmed by research; must be probed on the bike |
+| Range estimate (tank x percent / consumption) | Provisional | Defaults provisional until calibrated |
+| Incremental patch with fuel feature | Maintained | `patches/open-headunit-tpms-pairing.patch`, SHA-256 `02b20be87aba31f9f7d452e049f6e48c18716aa7977d93fea498f166d97c76ca`; applies and builds from a fresh pinned clone. vc99 installed on the receiver 2026-09-04 (installed digest matches) |
+| Dev simulator tool | Maintained | `scripts/obd-sim/` (TCP ELM327 for emulator tests) |
+
+The owner shelved the feature on 2026-10-06 after field attempts could not reach a working
+pairing path with the purchased vLinker (no in-practice pairing, no sleep on the always-hot
+harness). The implementation is preserved in `patches/experimental/open-headunit-fuel-overlay-vc99.patch`
+(clean-patch proven; 122 unit tests) with full design notes in `docs/fuel-obd-integration.md`.
+The canonical incremental patch was restored to the v0.3.0 state.
 
 ## Installed TPMS source candidate
 

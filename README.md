@@ -6,9 +6,9 @@ End-to-end projection has been verified only on a Samsung Galaxy XCover Pro `SM-
 
 [Download the latest release](../../releases/latest) · [Read the complete user guide](docs/user-guide.md) · [See the verified device state](docs/current-state.md)
 
-![Open Headunit receiver home showing a motorcycle, front and rear TPMS panels, and one Android Auto connect action](artifacts/ui/readme-home-en.png)
+![Dedicated receiver Home on a physical XCover Pro running the v0.3.0-era build, showing an Apps control, front and rear TPMS panels, and an Android Auto Connect action](artifacts/ui/readme-dedicated-launcher-en-20260806.png)
 
-*Dedicated receiver home on the physical XCover Pro: one Android Auto action, local front/rear TPMS surfaces, and no phone-mode, USB, or CarPlay clutter. Missing sensor values are intentionally blank.*
+*Current dedicated Home screen on the physical XCover Pro. **Apps** opens the built-in drawer; **Connect** starts or returns to Android Auto. Blank TPMS values indicate no fresh sensor reading.*
 
 > [!IMPORTANT]
 > Perform installation, pairing, configuration, and troubleshooting only while the vehicle is parked. The physical LEEPEE/MotorCare TPMS protocol, real intercom audio path, long-term sunlight/thermal behavior, and ignition interruptions still require validation.
@@ -21,6 +21,7 @@ End-to-end projection has been verified only on a Samsung Galaxy XCover Pro `SM-
 | Bluetooth trigger and HFP SLC | Verified |
 | 5 GHz Wi-Fi Direct projection | Verified |
 | Fixed landscape receiver UI | Verified |
+| Receiver app as Android's default Home app, with a built-in Apps drawer | Verified on the configured XCover |
 | Automatic wake on stable external power | Verified on the configured XCover |
 | Unplugged screen timeout and Doze | Verified on the configured XCover |
 | Automatic Android Auto retries stop while unplugged | Verified on the configured XCover |
@@ -147,9 +148,26 @@ When external power is removed, automatic Android Auto wake retries stop so the 
 
 The XCover programmable side key (`keyCode 1015`) toggles a rain touch lock. One press blocks application touch while projection, display, and audio continue; a second press restores touch. Restarting the app always returns to unlocked input.
 
-The receiver is Android's default launcher. **Apps** opens its own two-column app drawer; **System settings** is the first drawer item, followed left-to-right and then downward by any enabled launchable apps. Each card centers its icon and label. The drawer header contains only a Back action, and Android Back also returns to the receiver home. Disabled cleanup packages are not shown. One UI Home remains installed and enabled only as the rollback launcher.
+### Dedicated receiver launcher
 
-## TPMS
+With optional launcher provisioning applied, **Open Headunit TPMS** is Android's default Home app. It does not open another launcher: pressing Home returns to the dedicated receiver surface.
+
+**Apps** opens the receiver app's built-in two-column drawer. **System settings** is pinned first; other enabled launchable apps follow from left to right, then top to bottom. Use the drawer's Back action or Android Back to return to receiver Home. Apps disabled by optional cleanup are omitted. One UI Home remains available only for rollback.
+
+![Receiver app's native two-column Apps drawer on a physical XCover Pro, with System settings as the first enabled item](artifacts/ui/readme-app-drawer-en-20260806.png)
+
+*The receiver app's native Apps drawer. On this configured XCover, optional cleanup leaves **System settings** as the only enabled launchable item; where other apps remain, they follow it in the same grid.*
+
+## TPMS (removed 2026-10-06)
+
+The TPMS feature was removed from the build by owner decision: the purchased LEEPEE kit
+never advertised over BLE, not even with the manufacturer's own MotorCare app. The receiver
+is now map-only (v0.4.0). The historical protocol investigation remains in
+`docs/tpms-integration.md`, and the implementation lives in Git history and the v0.3.0
+release lineage.
+
+<details>
+<summary>Historical TPMS section (v0.3.0)</summary>
 
 TPMS sensors are discovered from Bluetooth Low Energy advertisements. Do **not** pair them in Android Bluetooth settings.
 
@@ -165,6 +183,9 @@ TPMS sensors are discovered from Bluetooth Low Energy advertisements. Do **not**
 Assignments survive reboot and APK updates signed with the same certificate. Readings expire after ten minutes without a fresh advertisement, so stale telemetry returns to `--.-` and `-- °C`.
 
 The decoder framework, setup flow, test fixture, alert evaluation, localization, and simulation are implemented. The purchased LEEPEE/MotorCare packets have not yet been captured or compared with a known gauge. Until that work is complete, physical compatibility and alert thresholds remain provisional. See [the TPMS integration guide](docs/tpms-integration.md).
+
+
+</details>
 
 ## Optional dedicated-device provisioning
 
@@ -187,7 +208,7 @@ The inventory excludes personal application content and redacts the ADB target, 
 | Powered stay-awake, maximum manual brightness, unplugged timeout, and Doze | `scripts/configure-unplugged-sleep.sh` | `scripts/rollback-unplugged-sleep.sh` |
 | Silent notification stream | `scripts/configure-silent-notifications.sh` | `scripts/rollback-silent-notifications.sh` |
 | No-credential boot and wireless-debug restoration | `scripts/configure-dedicated-boot.sh` | `scripts/rollback-dedicated-boot.sh` |
-| Receiver as default launcher, with One UI Home retained for rollback | `scripts/configure-dedicated-launcher.sh` | `scripts/rollback-dedicated-launcher.sh` |
+| Receiver app as Android's default Home app, with One UI Home retained for rollback | `scripts/configure-dedicated-launcher.sh` | `scripts/rollback-dedicated-launcher.sh` |
 | Full ART compilation and 0.5× system animations | `scripts/configure-receiver-performance.sh` | `scripts/rollback-receiver-performance.sh` |
 | Optional application cleanup | `scripts/cleanup-batch-*.sh` | matching `scripts/rollback-cleanup-batch-*.sh` |
 
@@ -242,10 +263,11 @@ For exact build, physical-validation, signing, tagging, publication, and post-do
 
 ## Verification and open risks
 
-Verified on 2026-08-05:
+Verified on 2026-08-06:
 
 - HFP SLC, Android Auto Bluetooth messages 1/2/3, 5 GHz Wi-Fi Direct, and projection;
 - reconnect after app restart and cold boot;
+- receiver app selected as Android's default Home app, its native Apps drawer, and the matching One UI Home rollback route;
 - fixed landscape home, power wake, unplugged timeout, and Doze entry;
 - cancellation of automatic Android Auto wake retries after a reversible simulated power removal on the physical receiver, their restart on powered operation, and the ten-second startup wake-lock bound;
 - TPMS parsing, assignment, expiration, simulation, localization contract, and projection overlay without physical sensors;
@@ -258,7 +280,7 @@ Still pending:
 - ignition micro-interruption testing on the vehicle;
 - physical LEEPEE/MotorCare BLE packet validation and threshold calibration;
 - one live Android Auto projection check of the rain lock.
-- a repeated overnight unplugged discharge measurement with `v0.2.0`.
+- a repeated overnight unplugged discharge measurement with version code 95.
 
 The complete, dated matrix is maintained in [docs/current-state.md](docs/current-state.md).
 

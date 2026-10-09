@@ -280,7 +280,7 @@ The inventory excludes accounts, contacts, messages, saved networks, Bluetooth p
 5. Decide whether the device will have no secure lock credential before applying dedicated boot behavior.
 6. Apply optional cleanup batches one at a time.
 7. Install and exercise a receiver APK that exposes the dedicated `HOME` role.
-8. Apply receiver performance settings, then select the receiver as the default launcher.
+8. Apply receiver performance settings, then select the receiver app as Android's default Home app.
 9. Confirm **Apps** opens the receiver's native drawer and its first item opens **System settings**.
 10. Reboot and validate after every category.
 

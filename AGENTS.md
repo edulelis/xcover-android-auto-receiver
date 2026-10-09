@@ -42,6 +42,7 @@ Before changing anything, read the documents relevant to the task in this order:
 5. The owning feature document under `docs/`:
    - `docs/android-auto-xcover-only.md` for Android Auto transport and HFP/Wi-Fi Direct;
    - `docs/tpms-integration.md` for BLE TPMS;
+   - `docs/fuel-obd-integration.md` for the projection-only fuel overlay;
    - `docs/dedicated-home-ui.md` for receiver UI, rain lock, and visual evidence;
    - `docs/copy-guidelines.md` for public copy and localization.
 6. `apks/README.md` — APK provenance, version, signing certificate, hash, and rollback packages.
@@ -562,17 +563,17 @@ Simulation must be visibly marked, time-bounded, and isolated. It must not mutat
 
 ## 18. Dedicated UI and interaction policy
 
-The dedicated landscape home has three operational zones:
+The dedicated landscape home has two operational zones (owner decision 2026-10-06 removed the former TPMS zone and the feature itself from the build):
 
 1. the olive motorcycle image as a non-interactive visual anchor;
-2. front/rear TPMS pressure and temperature;
-3. one Android Auto connection/return action with real transport state.
+2. one Android Auto connection/return action with real transport state, with the audio-route label inside the bottom bar.
 
 Settings remain available through a single gear action.
 
 Do not restore the following to the dedicated home:
 
 - Self Mode;
+- TPMS (removed 2026-10-06 after the purchased sensors failed even with the manufacturer app);
 - USB mode;
 - CarPlay, which is unsupported;
 - Exit controls;
@@ -580,7 +581,7 @@ Do not restore the following to the dedicated home:
 - unrelated application shortcuts;
 - the rejected clock, external-power, charge, and battery-temperature dashboard.
 
-RPM and engine temperature already exist on the motorcycle display; local OBD was rejected as distraction without a clear benefit. Do not add telemetry merely because it is technically available.
+RPM and engine temperature already exist on the motorcycle display; broader local OBD telemetry was rejected as distraction without a clear benefit. A narrow exception approving a projection-only fuel overlay was recorded on 2026-09-04 and revoked by the owner on 2026-10-06 after failed field attempts; the feature is shelved and preserved in `patches/experimental/` with its record in `docs/fuel-obd-integration.md`. Do not offer fuel or OBD surfaces again without a new explicit decision.
 
 Use the olive accent `#6D7B3E` for identity and primary action. Reserve red for actual critical TPMS state. Keep primary touch targets large, landscape-safe, and readable in daylight.
 

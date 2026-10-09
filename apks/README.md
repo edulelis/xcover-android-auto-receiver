@@ -28,9 +28,9 @@ APK binaries are not committed to this repository. Before installing an APK, rec
 | Signing certificate | Android debug certificate: `C=US, O=Android, CN=Android Debug` |
 | Certificate SHA-256 | `bc31e8db447636a30d2f1f97bd8ca190b110c33395d2321690a995171e72eac1` |
 | Build date | 2026-08-06 |
-| Current status | Exact public release candidate installed; local and installed hashes match; clean-patch tests/build, Android Auto connection/reconnection, and physical launcher routes verified |
+| Current status | Exact public release candidate; local and installed hashes matched; clean-patch tests/build, Android Auto connection/reconnection, and physical launcher routes verified. **Superseded on-device on 2026-09-04** by the fuel-overlay development build (version code 96, below); reinstall this release asset to roll back |
 
-The receiver is Android's default launcher. **Apps** opens a receiver-owned two-column drawer, with **System settings** pinned first and enabled launchable apps following alphabetically. Cards flow left-to-right and top-to-bottom; each card centers its icon and label as one group. The drawer header contains only a Back action, and Android's native Back behavior returns to the receiver home. No launcher or settings route shows a parked-use confirmation. One UI Home remains installed and enabled only for rollback. The idle bar shows no redundant ready label; `Connecting…` and `Return` are states of the Android Auto button itself.
+The receiver app is selected as Android's default `HOME` app. **Apps** opens the receiver app's built-in two-column drawer, with **System settings** pinned first and enabled launchable apps following alphabetically. Cards flow left-to-right and top-to-bottom; each card centers its icon and label as one group. The drawer header contains only a Back action, and Android Back returns to the receiver home. No launcher or settings route shows a parked-use confirmation. One UI Home remains available only for rollback. The idle bar shows no redundant ready label; `Connecting…` and `Return` are states of the Android Auto button itself.
 
 The `githubDebug` artifact retains the established Android debug signing identity and package suffix, but its application manifest is intentionally non-debuggable. Android otherwise forces debuggable applications to the `verify` compiler filter and ignores their AOT output. Dedicated TPMS test surfaces use a separate build flag and remain available.
 
@@ -138,6 +138,39 @@ A temporary downgrade to 3.1.1 was reverted. The official package is back on 3.2
 | Current status | Installed but not used by the verified architecture |
 
 This path required a projector-mode companion application on the primary phone and is not part of the deployed solution.
+
+## Current receiver candidate: Open Headunit v0.4.0 (map-only)
+
+| Field | Value |
+| --- | --- |
+| Purpose | Dedicated receiver with Android Auto projection only. TPMS and the fuel overlay were removed by owner decision on 2026-10-06 (purchased LEEPEE sensors never advertised even with the manufacturer app; vLinker pairing/ECE path unproven in the field) |
+| Package | `com.andrerinas.headunitrevived.hfpslc` |
+| Display label | `Open Headunit` |
+| Version | `3.2.0-hfp-slc` (`versionCode=100`) |
+| Upstream | commit `581a55f26fe74b2c93eae5778ddcd683eb08b113` |
+| Base patch | `patches/open-headunit-hfp-slc.patch` (unchanged) |
+| Incremental patch | `patches/open-headunit-tpms-pairing.patch` (map-only state; filename kept for history) SHA-256 `65a576a4a848b3af0d344ffad19edada2cda6ba96712ed3970ec2b0c9821f588` |
+| APK SHA-256 | `ee7b36f45bc77f9e5800c5c5616f8c815169f3e4709178db3a99cc9a1ab7d281` (clean-patch build; 57 files, 1924 insertions vs upstream+hfp) |
+| Signing certificate | Android debug certificate (same identity) |
+| Build date | 2026-10-06 |
+| Verification | Clean-patch apply + full unit suite (TPMS/fuel tests removed) + assemble from a fresh pinned clone |
+| Current status | **Installed on the receiver on 2026-10-06** with `adb install -r`; installed `base.apk` digest matches this row (`ee7b36f4…`); version code 100 confirmed on-device; home view tree has zero TPMS bindings; Android Auto projection verified live immediately after install. An accidental install to a LAN single-board computer was detected by the model check and fully reverted (uninstalled) the same day |
+
+## Development build: fuel overlay (not installed on the receiver)
+
+| Field | Value |
+| --- | --- |
+| Purpose | Projection-only fuel overlay development build (ELM327 client, overlay, settings, test simulation hook, automatic consumption learning) + TPMS pairing raw-advertisement debug capture |
+| Package | `com.andrerinas.headunitrevived.hfpslc` |
+| Version | `3.2.0-hfp-slc` (`versionCode=99`) |
+| Upstream | [Open Headunit](https://github.com/andreknieriem/open-headunit), commit `581a55f26fe74b2c93eae5778ddcd683eb08b113` |
+| Incremental patch | [`../patches/open-headunit-tpms-pairing.patch`](../patches/open-headunit-tpms-pairing.patch) |
+| Incremental patch SHA-256 | `02b20be87aba31f9f7d452e049f6e48c18716aa7977d93fea498f166d97c76ca` |
+| Signing certificate | Android debug certificate: `C=US, O=Android, CN=Android Debug` (same identity as the active release) |
+| APK SHA-256 | `fd61a6f9ae48d684e9df6d7efcf97380e3ed912b1604626eb82d40eca7f4efce` (clean-patch build) |
+| Build date | 2026-09-04 |
+| Verification | Clean-patch apply + 122-test unit suite + assemble from a fresh pinned clone succeeded; overlay rendering verified on an Android 15 emulator via the `ENABLE_DEDICATED_TESTS` simulation hook (`artifacts/ui/fuel-overlay-emulator-*.png`); consumption learning covered by `FuelLearningEngineTest` |
+| Current status | **SHELVED by owner decision on 2026-10-06.** Field attempts did not reach a working path (vLinker not paired in practice; the purchased unit did not sleep on the always-hot harness). Device rollback to v0.3.0 pending (one `adb install -r`, command in `docs/current-state.md`). Work preserved as `patches/experimental/open-headunit-fuel-overlay-vc99.patch` |
 
 ## Removed experiment: AGAMA Car Launcher 5.0.5
 

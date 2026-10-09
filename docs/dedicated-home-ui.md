@@ -12,12 +12,13 @@ audience: UI maintainers, reviewers, and LLM agents
 The receiver home is a landscape motorcycle instrument surface rather than a generic application menu. It has three zones:
 
 1. a personalized olive motorcycle image with no controls or fabricated telemetry;
-2. front/rear TPMS pressure and temperature;
-3. a bottom connection bar with real transport state and one Android Auto action.
+2. a bottom connection bar with real transport state, one Android Auto action, and the audio-route label.
 
-Settings remain available through the gear button. Self Mode, USB, CarPlay, Exit, and local OBD are not shown on the dedicated surface. OBD was excluded because RPM and engine temperature already exist on the motorcycle display and would add distraction without a clear operational benefit.
+The former TPMS zone was removed on 2026-10-06 together with the feature (owner decision; see `docs/tpms-integration.md`).
 
-`MainActivity` is Android's default `HOME` activity on the dedicated receiver. The riding surface remains focused on Android Auto and TPMS. A 48 dp **Apps** action in the bottom bar opens a native, two-column drawer owned by the receiver. **System settings** is pinned as the first drawer item, followed by enabled launchable apps in locale-aware alphabetical order, flowing left-to-right and then downward. Each card centers its icon and label as one group. The header intentionally contains only a 48 dp Back action: it and Android Back return to receiver home; Android Back from System Settings returns to this drawer first. One UI Home is not part of the daily route; it remains installed and enabled only for launcher rollback.
+Settings remain available through the gear button. Self Mode, USB, CarPlay, Exit, and local OBD are not shown on the dedicated surface. OBD was excluded because RPM and engine temperature already exist on the motorcycle display and would add distraction without a clear operational benefit. A projection-only fuel overlay was approved later as a separate product decision and deliberately does not appear on the dedicated home; see `docs/fuel-obd-integration.md`.
+
+The receiver app exposes `MainActivity` as its Android `HOME` activity. With launcher provisioning applied, it is the selected default Home app on the dedicated receiver. The riding surface remains focused on Android Auto and TPMS. A 48 dp **Apps** action in the bottom bar opens a native, two-column drawer owned by the receiver. **System settings** is pinned as the first drawer item, followed by enabled launchable apps in locale-aware alphabetical order, flowing left-to-right and then downward. Each card centers its icon and label as one group. The header intentionally contains only a 48 dp Back action: it and Android Back return to receiver home; pressing Back from System Settings returns to the drawer first. One UI Home is not part of the daily route; it remains available only for launcher rollback.
 
 ## Information hierarchy
 
@@ -100,12 +101,13 @@ Local assets:
 
 Current physical-device screenshots:
 
+- [English dedicated launcher home on the physical XCover](../artifacts/ui/readme-dedicated-launcher-en-20260806.png)
+- [English native device-app drawer on the physical XCover](../artifacts/ui/readme-app-drawer-en-20260806.png)
 - [Installed launcher home on the physical XCover](../artifacts/ui/dedicated-home-launcher-vc95-20260806.png)
 - [Native device-app drawer on the physical XCover](../artifacts/ui/dedicated-app-drawer-vc95-20260806.png)
 
 - [First-run welcome on the physical XCover](../artifacts/ui/readme-first-run-en.png)
 - [First-run WiFi connection choice on the physical XCover](../artifacts/ui/readme-first-run-wifi-en.png)
-- [Current home on the physical XCover](../artifacts/ui/readme-home-en.png)
 - [Native wireless setting on the physical XCover](../artifacts/ui/readme-android-auto-settings-en.png)
 - [TPMS setup on the physical XCover](../artifacts/ui/readme-tpms-setup-en.png)
 - [Touch lock active on the physical XCover](../artifacts/ui/readme-touch-lock-en.png)
@@ -118,7 +120,7 @@ Historical and design-development evidence:
 - [Restored motorcycle home on emulator](../artifacts/ui/xcover-home-motorcycle-restored-emulator.png)
 - [Current adaptive app icon](../artifacts/ui/xcover-app-icon-final.png)
 
-Physical-device captures use the XCover in fixed landscape and contain no IP addresses, wireless credentials, peer identifiers, personal notifications, routes, or locations. The current launcher and drawer captures use the receiver's Brazilian Portuguese system locale; the separate onboarding set uses an English per-app locale that was returned to the Android system default after capture. The restored-motorcycle layout was also checked on an Android 15 emulator at 2400×1080. Primary targets remained large and no required control was clipped. The restored layout and both rain-lock states were verified on the physical device.
+Physical-device captures use the XCover in fixed landscape and contain no IP addresses, wireless credentials, peer identifiers, personal notifications, routes, or locations. The current English launcher and drawer captures use a temporary English per-app locale that was restored to the Android system default after capture. The version-code-95 visual-verification captures use the receiver's Brazilian Portuguese system locale; the separate onboarding set also uses an English per-app locale that was restored after capture. The restored-motorcycle layout was also checked on an Android 15 emulator at 2400×1080. Primary targets remained large and no required control was clipped. The restored layout and both rain-lock states were verified on the physical device.
 
 The dedicated header and connection progress say `Android Auto`; they do not repeat `Wireless` because the dedicated architecture already establishes that context. Technical settings retain wireless terminology where it distinguishes an actual transport mode.
 
