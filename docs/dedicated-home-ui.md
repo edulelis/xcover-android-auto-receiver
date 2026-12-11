@@ -1,7 +1,7 @@
 ---
 title: Dedicated receiver home UI
 status: current with a personal non-commercial theme
-last_verified: 2026-08-06
+last_verified: 2026-12-11
 audience: UI maintainers, reviewers, and LLM agents
 ---
 
@@ -9,41 +9,23 @@ audience: UI maintainers, reviewers, and LLM agents
 
 ## Outcome
 
-The receiver home is a landscape motorcycle instrument surface rather than a generic application menu. It has three zones:
+The landscape receiver home has two zones:
 
 1. a personalized olive motorcycle image with no controls or fabricated telemetry;
 2. a bottom connection bar with real transport state, one Android Auto action, and the audio-route label.
 
-The former TPMS zone was removed on 2026-10-06 together with the feature (owner decision; see `docs/tpms-integration.md`).
+The former TPMS zone was removed on 2026-10-06 together with the feature. The olive gradient fills the home and is centered behind the motorcycle. [TPMS removal record](tpms-integration.md)
 
 Settings remain available through the gear button. Self Mode, USB, CarPlay, Exit, and local OBD are not shown on the dedicated surface. OBD was excluded because RPM and engine temperature already exist on the motorcycle display and would add distraction without a clear operational benefit. A projection-only fuel overlay was approved later as a separate product decision and deliberately does not appear on the dedicated home; see `docs/fuel-obd-integration.md`.
 
-The receiver app exposes `MainActivity` as its Android `HOME` activity. With launcher provisioning applied, it is the selected default Home app on the dedicated receiver. The riding surface remains focused on Android Auto and TPMS. A 48 dp **Apps** action in the bottom bar opens a native, two-column drawer owned by the receiver. **System settings** is pinned as the first drawer item, followed by enabled launchable apps in locale-aware alphabetical order, flowing left-to-right and then downward. Each card centers its icon and label as one group. The header intentionally contains only a 48 dp Back action: it and Android Back return to receiver home; pressing Back from System Settings returns to the drawer first. One UI Home is not part of the daily route; it remains available only for launcher rollback.
+The receiver app exposes `MainActivity` as its Android `HOME` activity. With launcher provisioning applied, it is the selected default Home app on the dedicated receiver. A 48 dp **Apps** action in the bottom bar opens a native, two-column drawer owned by the receiver. **System settings** is pinned as the first drawer item, followed by enabled launchable apps in locale-aware alphabetical order, flowing left-to-right and then downward. Each card centers its icon and label as one group. The header intentionally contains only a 48 dp Back action: it and Android Back return to receiver home; pressing Back from System Settings returns to the drawer first. One UI Home is not part of the daily route; it remains available only for launcher rollback.
 
 ## Information hierarchy
 
-The design follows patterns observed in motorcycle head units:
-
-- pressure is the primary TPMS value;
-- temperature is secondary;
-- front and rear wheels remain visually separate;
-- missing telemetry is neutral gray, never a fabricated value;
-- strong color is reserved for exceptions rather than permanent decoration;
-- the connection action remains large and reachable.
-
-Current implementation:
-
-- the motorcycle image is retained as the visual anchor; a receiver-health dashboard was tested and rejected as a visual regression;
-- pressure in PSI;
-- temperature in °C;
-- `--.-` and `-- °C` when no fresh reading exists;
-- olive accent `#6D7B3E` for identity and the primary action;
-- red only for critical TPMS overlay conditions.
+The motorcycle is the visual anchor. The olive accent `#6D7B3E` identifies the receiver and the large Android Auto action.
 
 Design references:
 
-- CHIGEE TPMS configuration/state: <https://support.chigee.com/portal/en/kb/articles/tpms-on-chigee-display>
-- Carpuride W702 Pro front/rear pressure and temperature: <https://carpuride.com/cs/products/carpuride-w702-pro-wireless-portable-upgraded-dual-bluetooth-waterproof-ip67-motorcycle-stereo-with-intercom-function-compass-barometer>
 - Google Design for Driving foundations: <https://developers.google.com/cars/design/design-foundations>
 
 ## Connection states and controls
@@ -56,7 +38,7 @@ The bottom bar is derived from the real transport state:
 | `CONNECTING` | action temporarily disabled; wireless connection is being prepared |
 | `CONNECTED` | action returns to the active projection |
 
-The connection bar is 66 dp high. **Apps** and **Connect** are both 48 dp high and vertically centered, leaving 9 dp above and below. **Apps** is anchored 9 dp from the left edge and **Connect** 9 dp from the right. The motorcycle and TPMS zones are not moved or rescaled. No status region, dot, badge, or guideline remains: the large empty center separates the secondary launcher action from the primary Android Auto action.
+The connection bar is 66 dp high. **Apps** and **Connect** are both 48 dp high and vertically centered, leaving 9 dp above and below. **Apps** is anchored 9 dp from the left edge and **Connect** 9 dp from the right. The audio-route label sits between the launcher action and the primary Android Auto action.
 
 The Android Auto button is the single visual source of connection state: `Connect` when idle, `Connecting…` while the handshake runs, and `Return` when a projection session is active. It uses a polite accessibility live region and state-specific descriptions. There is no visible `READY`/`PRONTO` label.
 
@@ -68,15 +50,11 @@ Only Android Auto is shown. CarPlay was removed because the receiver does not im
 
 ## Rain touch lock
 
-The physical XCover programmable side key reports `keyCode 1015` and controls a process-local touch lock:
+The orange XCover key reports `keyCode 1015` and controls a process-local touch lock across home, settings, and Android Auto projection. A confirmed lock displays `TOUCH LOCKED` until released. Unlocking displays a non-blocking `TOUCH ENABLED` confirmation for 1.2 seconds. Restarting the app returns to unlocked touch. Projection, audio, and the display continue during the rain lock. Android owns system UI gestures and the secure lock screen.
 
-- first press: application touch is consumed across the home, settings, and Android Auto projection while a persistent `TOUCH LOCKED` indicator is visible;
-- second press: touch is restored immediately and a non-blocking `TOUCH ENABLED` confirmation remains visible for 1.2 seconds;
-- app process restart: input always returns unlocked to avoid an unrecoverable stale lock.
+With the optional **Open Headunit Button shortcuts** accessibility service enabled, a single press resolves after the standard double-tap window. The activity stops app touches as soon as a press could lock touch, even before the indicator appears. A double press locks Android and puts the display to sleep. Holding and releasing the key while the receiver is awake opens the system power menu. A press while the display is asleep requests wake and clears the rain lock if Android delivers the press to the service. See the [setup instructions](user-guide.md#rain-touch-lock-and-button-shortcuts).
 
-The lock does not turn off the display, pause projection, or alter Android's secure lock screen. It protects the application surface from rain-induced ghost touches; system UI gestures remain owned by Android.
-
-The side-key mapping, immediate home-screen interception, persistent locked state, and transient release confirmation were verified on the physical XCover. The Android Auto projection activity uses the same synchronous guard and is contract-tested; repeat the interaction once during the next live projection session.
+Prior physical evidence on the XCover covers the original single-press key mapping, immediate home interception, persistent lock indicator, and temporary unlock feedback. On version 103, the owner confirmed that one physical press woke the SM-G715U1 after a double press put it to sleep. The receiver recorded the wake request. A live projection check remains pending. See [the installed-state record](current-state.md) for the current verification status.
 
 ## Splash and identity
 
@@ -99,7 +77,9 @@ Local assets:
 
 ## Visual evidence
 
-Current physical-device screenshots:
+The installed version 104 home was checked on the physical XCover at native 2340×1080 and at 2400×1080 with a temporary size override. [Native screenshot in Brazilian Portuguese](../artifacts/ui/xcover-home-continuous-glow-vc104-20261211.png)
+
+Earlier physical-device screenshots:
 
 - [English dedicated launcher home on the physical XCover](../artifacts/ui/readme-dedicated-launcher-en-20260806.png)
 - [English native device-app drawer on the physical XCover](../artifacts/ui/readme-app-drawer-en-20260806.png)
@@ -129,6 +109,8 @@ The dedicated header and connection progress say `Android Auto`; they do not rep
 Samsung may briefly inflate `layout-port/fragment_home.xml` before the activity's requested landscape orientation takes effect. Both home layout variants expose every ID bound by `HomeFragment`; dedicated-only fields remain hidden in portrait. `HomeLayoutContractTest` protects this binding contract.
 
 After that compatibility fix, three consecutive cold starts completed without `FATAL EXCEPTION`, and `MainActivity` remained available until projection opened.
+
+Version 104 reached the landscape home on a cold launch on the physical XCover.
 
 ## Native AA notices
 

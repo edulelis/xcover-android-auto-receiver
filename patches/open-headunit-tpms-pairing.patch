@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index b0d5d88d1500e6fa5474d22cab151ce48a899494..84c99696c38940935599746e822ba74959f2509a 100644
+index b0d5d88d1500e6fa5474d22cab151ce48a899494..d45b31973ac79e0b3d8804dc9c8d30e212ba8a49 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -74,7 +74,7 @@ android {
@@ -7,7 +7,7 @@ index b0d5d88d1500e6fa5474d22cab151ce48a899494..84c99696c38940935599746e822ba749
          minSdk = 16
          targetSdk = 36
 -        versionCode = 91
-+        versionCode = 100
++        versionCode = 104
          versionName = "3.2.0"
          setProperty("archivesBaseName", "${applicationId}_${versionName}")
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -37,7 +37,7 @@ index b0d5d88d1500e6fa5474d22cab151ce48a899494..84c99696c38940935599746e822ba749
      }
  
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 3c1ec8bc873051fe150f988dd7975bba8c660758..a31bf347b1e714330ddb5f508f19055f49381cba 100644
+index 3c1ec8bc873051fe150f988dd7975bba8c660758..aa620b27b52ca396889f201cf72698eddefd9de1 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -8,6 +8,10 @@
@@ -51,7 +51,27 @@ index 3c1ec8bc873051fe150f988dd7975bba8c660758..a31bf347b1e714330ddb5f508f19055f
      </queries>
  
      <uses-feature
-@@ -108,6 +112,13 @@
+@@ -81,6 +85,19 @@
+         android:supportsRtl="true"
+         tools:ignore="GoogleAppIndexingWarning">
+ 
++        <service
++            android:name=".main.ReceiverButtonService"
++            android:exported="true"
++            android:label="@string/button_shortcuts_service_label"
++            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
++            <intent-filter>
++                <action android:name="android.accessibilityservice.AccessibilityService" />
++            </intent-filter>
++            <meta-data
++                android:name="android.accessibilityservice"
++                android:resource="@xml/receiver_button_service" />
++        </service>
++
+         <activity
+             android:name=".aap.AapProjectionActivity"
+             android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"
+@@ -108,6 +125,13 @@
          </activity>
  
  
@@ -65,7 +85,7 @@ index 3c1ec8bc873051fe150f988dd7975bba8c660758..a31bf347b1e714330ddb5f508f19055f
          <activity
              android:name=".main.MainActivity"
              android:configChanges="keyboardHidden|uiMode"
-@@ -123,6 +134,15 @@
+@@ -123,6 +147,15 @@
                  <category android:name="android.intent.category.DEFAULT" />
              </intent-filter>
  
@@ -81,7 +101,7 @@ index 3c1ec8bc873051fe150f988dd7975bba8c660758..a31bf347b1e714330ddb5f508f19055f
              <!-- Navigation Role Registration (allows selecting as default nav app) -->
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -295,6 +315,15 @@
+@@ -295,6 +328,31 @@
              </intent-filter>
          </receiver>
  
@@ -91,6 +111,22 @@ index 3c1ec8bc873051fe150f988dd7975bba8c660758..a31bf347b1e714330ddb5f508f19055f
 +            android:exported="false">
 +            <intent-filter>
 +                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
++                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
++            </intent-filter>
++        </receiver>
++
++        <!-- Device admin: only purpose is force-lock so unplugging sleeps the display. -->
++        <receiver
++            android:name=".app.PowerOffDeviceAdminReceiver"
++            android:exported="true"
++            android:description="@string/screen_off_admin_description"
++            android:label="@string/screen_off_admin_label"
++            android:permission="android.permission.BIND_DEVICE_ADMIN">
++            <meta-data
++                android:name="android.app.device_admin"
++                android:resource="@xml/device_admin_screen_off" />
++            <intent-filter>
++                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
 +            </intent-filter>
 +        </receiver>
 +
@@ -98,7 +134,7 @@ index 3c1ec8bc873051fe150f988dd7975bba8c660758..a31bf347b1e714330ddb5f508f19055f
              android:name=".app.WifiAutoStartReceiver"
              android:directBootAware="true"
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt b/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt
-index 0639a21eb74932602b65d3ae6272165e537a07e7..adfeb1a01763b489620beabdf8bddb17ce05b5f4 100644
+index 0639a21eb74932602b65d3ae6272165e537a07e7..926ea657bb84ec0546769d1ffb4fa70b5e983d70 100644
 --- a/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt
 +++ b/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt
 @@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
@@ -166,7 +202,7 @@ index 0639a21eb74932602b65d3ae6272165e537a07e7..adfeb1a01763b489620beabdf8bddb17
      private val commManager get() = App.provide(this).commManager
  
      override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-+        if (TouchLockController.locked.value) return true
++        if (TouchLockController.blocksTouch()) return true
 +
          // 1. 2-finger swipe detection from the left or right edge (to open exit menu or toggle fullscreen)
          if (ev.pointerCount == 2) {
@@ -409,7 +445,7 @@ index 356f9a4fab0b6e381d8a8bd8bce0344c2085e88c..7ccb482d949cf59668024cd9ccc2e7bf
          const val ACTION_STOP_WIRELESS             = "com.andrerinas.openheadunit.ACTION_STOP_WIRELESS"
          const val ACTION_NATIVE_AA_POKE            = "com.andrerinas.openheadunit.ACTION_NATIVE_AA_POKE"
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/app/BaseActivity.kt b/app/src/main/java/com/andrerinas/openheadunit/app/BaseActivity.kt
-index 0497728cdc2a53c4230bd8f5076a23acfbad3dea..31cbb67b96397d3dbc846400722e6a00e7eae2c0 100644
+index 0497728cdc2a53c4230bd8f5076a23acfbad3dea..3fa98beb045c8002354a079ffcaa6d0821aae6ff 100644
 --- a/app/src/main/java/com/andrerinas/openheadunit/app/BaseActivity.kt
 +++ b/app/src/main/java/com/andrerinas/openheadunit/app/BaseActivity.kt
 @@ -3,7 +3,13 @@ package com.andrerinas.openheadunit.app
@@ -443,7 +479,7 @@ index 0497728cdc2a53c4230bd8f5076a23acfbad3dea..31cbb67b96397d3dbc846400722e6a00
 +    }
 +
 +    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-+        if (TouchLockController.locked.value) return true
++        if (TouchLockController.blocksTouch()) return true
 +        return super.dispatchTouchEvent(event)
 +    }
 +
@@ -452,10 +488,10 @@ index 0497728cdc2a53c4230bd8f5076a23acfbad3dea..31cbb67b96397d3dbc846400722e6a00
          val settings = Settings(this)
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/app/PowerConnectedReceiver.kt b/app/src/main/java/com/andrerinas/openheadunit/app/PowerConnectedReceiver.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f17852c42413a8160cd726d01748b91c30e188c3
+index 0000000000000000000000000000000000000000..ac082e238575d23da7ff8cc298bf18854e184228
 --- /dev/null
 +++ b/app/src/main/java/com/andrerinas/openheadunit/app/PowerConnectedReceiver.kt
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,58 @@
 +package com.andrerinas.openheadunit.app
 +
 +import android.content.BroadcastReceiver
@@ -470,7 +506,14 @@ index 0000000000000000000000000000000000000000..f17852c42413a8160cd726d01748b91c
 +/** Ignition-style entry point for a dedicated receiver device. */
 +class PowerConnectedReceiver : BroadcastReceiver() {
 +    override fun onReceive(context: Context, intent: Intent) {
-+        if (intent.action != Intent.ACTION_POWER_CONNECTED) return
++        when (intent.action) {
++            Intent.ACTION_POWER_CONNECTED -> onPowerConnected(context, intent)
++            Intent.ACTION_POWER_DISCONNECTED -> PowerScreenOffController.scheduleSleep(context)
++        }
++    }
++
++    private fun onPowerConnected(context: Context, intent: Intent) {
++        PowerScreenOffController.cancelPendingSleep()
 +        if (!Settings.isAutoStartOnPowerConnectedEnabled(context)) {
 +            AppLog.i("PowerConnectedReceiver: power auto-start is disabled")
 +            return
@@ -507,8 +550,121 @@ index 0000000000000000000000000000000000000000..f17852c42413a8160cd726d01748b91c
 +        const val POWER_WAKE_TIMEOUT_MS = 10_000L
 +    }
 +}
+diff --git a/app/src/main/java/com/andrerinas/openheadunit/app/PowerOffDeviceAdminReceiver.kt b/app/src/main/java/com/andrerinas/openheadunit/app/PowerOffDeviceAdminReceiver.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..f1afee25ba81c4560e6e6dedc6eeb2870920fd3d
+--- /dev/null
++++ b/app/src/main/java/com/andrerinas/openheadunit/app/PowerOffDeviceAdminReceiver.kt
+@@ -0,0 +1,24 @@
++package com.andrerinas.openheadunit.app
++
++import android.app.admin.DeviceAdminReceiver
++import android.content.Context
++import android.content.Intent
++import com.andrerinas.openheadunit.utils.AppLog
++
++/**
++ * Minimal device admin whose only job is allowing the receiver to lock the screen the
++ * moment external power is removed, so a parked bike does not leave the display lit.
++ * With no secure credential configured (dedicated boot), locking is instant screen-off
++ * followed by Android's normal sleep and Doze path.
++ */
++class PowerOffDeviceAdminReceiver : DeviceAdminReceiver() {
++    override fun onEnabled(context: Context, intent: Intent) {
++        super.onEnabled(context, intent)
++        AppLog.i("PowerOffDeviceAdminReceiver: enabled — unplug will sleep the display")
++    }
++
++    override fun onDisabled(context: Context, intent: Intent) {
++        super.onDisabled(context, intent)
++        AppLog.i("PowerOffDeviceAdminReceiver: disabled — unplug sleep screen-off inactive")
++    }
++}
+diff --git a/app/src/main/java/com/andrerinas/openheadunit/app/PowerScreenOffController.kt b/app/src/main/java/com/andrerinas/openheadunit/app/PowerScreenOffController.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..e920c4cb4f069d1048d6c63a25201ed7cecddec5
+--- /dev/null
++++ b/app/src/main/java/com/andrerinas/openheadunit/app/PowerScreenOffController.kt
+@@ -0,0 +1,77 @@
++package com.andrerinas.openheadunit.app
++
++import android.app.admin.DeviceAdminReceiver
++import android.app.admin.DevicePolicyManager
++import android.content.ComponentName
++import android.content.Context
++import android.content.Intent
++import android.os.Handler
++import android.os.Looper
++import com.andrerinas.openheadunit.R
++import com.andrerinas.openheadunit.utils.AppLog
++
++/**
++ * Owns the "unplug sleeps the display" behavior: debounces power-loss chatter so a
++ * loose connector mid-ride does not black out the map, then locks the screen through
++ * the device admin. Locking with no secure credential configured is instant screen-off
++ * followed by Android's regular sleep and Doze path (the receiver never overrides idle).
++ */
++object PowerScreenOffController {
++    const val DISCONNECT_DEBOUNCE_MS = 2_000L
++
++    private val handler = Handler(Looper.getMainLooper())
++    private var pending: Runnable? = null
++
++    fun adminComponent(context: Context): ComponentName =
++        ComponentName(context, PowerOffDeviceAdminReceiver::class.java)
++
++    fun isAdminActive(context: Context): Boolean {
++        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
++            ?: return false
++        return dpm.isAdminActive(adminComponent(context))
++    }
++
++    fun activationIntent(context: Context): Intent =
++        Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
++            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent(context))
++            putExtra(
++                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
++                context.getString(R.string.screen_off_admin_explanation),
++            )
++        }
++
++    @Volatile private var pendingWasScheduled = false
++
++    /** Power connected: cancel any pending sleep — power returned before the window closed. */
++    fun cancelPendingSleep() {
++        pending?.let(handler::removeCallbacks)
++        pending = null
++        if (pendingWasScheduled) {
++            pendingWasScheduled = false
++            AppLog.i("PowerScreenOffController: power returned, sleep cancelled")
++        }
++    }
++
++    /** Power disconnected: after the debounce, lock the screen if the admin is active. */
++    fun scheduleSleep(context: Context) {
++        pending?.let(handler::removeCallbacks)
++        pendingWasScheduled = true
++        val task = Runnable {
++            pending = null
++            pendingWasScheduled = false
++            if (!isAdminActive(context)) {
++                AppLog.w("PowerScreenOffController: device admin inactive, skipping screen-off")
++                return@Runnable
++            }
++            try {
++                val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
++                dpm.lockNow()
++                AppLog.i("PowerScreenOffController: power removed, screen locked (sleep)")
++            } catch (error: Exception) {
++                AppLog.e("PowerScreenOffController: lockNow failed", error)
++            }
++        }
++        pending = task
++        handler.postDelayed(task, DISCONNECT_DEBOUNCE_MS)
++    }
++}
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/app/SurfaceActivity.kt b/app/src/main/java/com/andrerinas/openheadunit/app/SurfaceActivity.kt
-index 09e04c9e5d1b805db7b157f583e18c08b2dd527b..384b43c811b34e3105c4a1bc322b5a8eb2d84008 100644
+index 09e04c9e5d1b805db7b157f583e18c08b2dd527b..330585633e67fbbd595c1fe2ac0033600b2e8ce6 100644
 --- a/app/src/main/java/com/andrerinas/openheadunit/app/SurfaceActivity.kt
 +++ b/app/src/main/java/com/andrerinas/openheadunit/app/SurfaceActivity.kt
 @@ -2,8 +2,12 @@ package com.andrerinas.openheadunit.app
@@ -540,7 +696,7 @@ index 09e04c9e5d1b805db7b157f583e18c08b2dd527b..384b43c811b34e3105c4a1bc322b5a8e
 +    }
 +
 +    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-+        if (TouchLockController.locked.value) return true
++        if (TouchLockController.blocksTouch()) return true
 +        return super.dispatchTouchEvent(event)
 +    }
  }
@@ -1482,6 +1638,93 @@ index caf0b42d344fa2000b983e0bc290e19ce1230114..0503b8e14f3b640bb294c38e0be0e71e
  
          /**
           * Hard upper bound for how long the auto-connect overlay may stay visible
+diff --git a/app/src/main/java/com/andrerinas/openheadunit/main/OrangeKeyGestures.kt b/app/src/main/java/com/andrerinas/openheadunit/main/OrangeKeyGestures.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..86def3e1a55136110576ae4c9ad95ed3c08acd04
+--- /dev/null
++++ b/app/src/main/java/com/andrerinas/openheadunit/main/OrangeKeyGestures.kt
+@@ -0,0 +1,81 @@
++package com.andrerinas.openheadunit.main
++
++internal class OrangeKeyGestures(
++    private val doubleTapMillis: Long,
++    private val holdMillis: Long,
++    private val scheduleAt: (Runnable, Long) -> Unit,
++    private val unschedule: (Runnable) -> Unit,
++    private val onGesture: (Gesture) -> Unit,
++) {
++    enum class Gesture { TAP, DOUBLE_TAP, HOLD }
++
++    private var pressedAt: Long? = null
++    private var holdRecognized = false
++    private var pendingTap: PendingTap? = null
++
++    val tapPending: Boolean
++        get() = pendingTap != null
++
++    fun onDown(eventTime: Long, repeatCount: Int, longPress: Boolean = false) {
++        val startedAt = pressedAt
++        if (repeatCount != 0) {
++            if (startedAt != null && (longPress || eventTime - startedAt >= holdMillis)) {
++                holdRecognized = true
++            }
++            return
++        }
++        if (startedAt == eventTime) return
++        if (startedAt != null) cancel()
++
++        pendingTap?.let { tap ->
++            if (eventTime >= tap.deadline) {
++                emit(Gesture.TAP)
++            } else {
++                // Let the second release distinguish a double tap from a hold.
++                unschedule(tap)
++            }
++        }
++        pressedAt = eventTime
++    }
++
++    fun onUp(eventTime: Long, canceled: Boolean) {
++        val startedAt = pressedAt ?: return
++        pressedAt = null
++        val held = holdRecognized || eventTime - startedAt >= holdMillis
++        holdRecognized = false
++
++        when {
++            canceled -> clearPendingTap()
++            held -> emit(Gesture.HOLD)
++            tapPending -> emit(Gesture.DOUBLE_TAP)
++            else -> {
++                val tap = PendingTap(eventTime + doubleTapMillis)
++                pendingTap = tap
++                scheduleAt(tap, tap.deadline)
++            }
++        }
++    }
++
++    fun cancel() {
++        pressedAt = null
++        holdRecognized = false
++        clearPendingTap()
++    }
++
++    private fun emit(gesture: Gesture) {
++        clearPendingTap()
++        onGesture(gesture)
++    }
++
++    private fun clearPendingTap() {
++        val tap = pendingTap ?: return
++        pendingTap = null
++        unschedule(tap)
++    }
++
++    private inner class PendingTap(val deadline: Long) : Runnable {
++        override fun run() {
++            if (pendingTap === this && pressedAt == null) emit(Gesture.TAP)
++        }
++    }
++}
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/main/QuickSettingsFragment.kt b/app/src/main/java/com/andrerinas/openheadunit/main/QuickSettingsFragment.kt
 index 511d86442ae5aebb69640e5fad90665c44952797..ff595cc381be95b9bc087cfd8fc8111783960cc1 100644
 --- a/app/src/main/java/com/andrerinas/openheadunit/main/QuickSettingsFragment.kt
@@ -1578,8 +1821,90 @@ index 511d86442ae5aebb69640e5fad90665c44952797..ff595cc381be95b9bc087cfd8fc81117
 -}
 \ No newline at end of file
 +}
+diff --git a/app/src/main/java/com/andrerinas/openheadunit/main/ReceiverButtonService.kt b/app/src/main/java/com/andrerinas/openheadunit/main/ReceiverButtonService.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d25a1c1d09e2e81227170624bdb058c1c4d5aa8e
+--- /dev/null
++++ b/app/src/main/java/com/andrerinas/openheadunit/main/ReceiverButtonService.kt
+@@ -0,0 +1,76 @@
++package com.andrerinas.openheadunit.main
++
++import android.accessibilityservice.AccessibilityService
++import android.os.Build
++import android.os.PowerManager
++import android.view.KeyEvent
++import android.view.accessibility.AccessibilityEvent
++import com.andrerinas.openheadunit.utils.AppLog
++
++/**
++ * Owns only system display actions. Lit-screen gestures are handled in the receiver's activities,
++ * so the programmable button still belongs to the foreground app elsewhere.
++ */
++internal class ReceiverButtonService : AccessibilityService() {
++    private val powerManager by lazy { getSystemService(POWER_SERVICE) as PowerManager }
++    private var wakeKeyDownTime: Long? = null
++
++    override fun onServiceConnected() {
++        super.onServiceConnected()
++        TouchLockController.attachButtonService(this)
++    }
++
++    override fun onDestroy() {
++        TouchLockController.detachButtonService(this)
++        super.onDestroy()
++    }
++
++    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
++
++    override fun onInterrupt() = Unit
++
++    override fun onKeyEvent(event: KeyEvent): Boolean {
++        if (!TouchLockController.isTouchableKeyEvent(event.keyCode, event.action)) return false
++        if (wakeKeyDownTime == event.downTime) {
++            if (event.action == KeyEvent.ACTION_UP) wakeKeyDownTime = null
++            return true
++        }
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P ||
++            powerManager.isInteractive || event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0
++        ) return false
++
++        wakeKeyDownTime = event.downTime
++        TouchLockController.unlockForWake()
++        wakeDisplay()
++        return true
++    }
++
++    // On the receiver's Android version this wakes the current task without launching Home
++    // over projection or trying to dismiss a secure keyguard.
++    @Suppress("DEPRECATION")
++    private fun wakeDisplay() {
++        try {
++            powerManager.newWakeLock(
++                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
++                "OpenHeadunit:ButtonWake",
++            ).acquire(500L)
++            AppLog.i("ButtonShortcuts: display wake requested")
++        } catch (error: SecurityException) {
++            AppLog.w("ButtonShortcuts: display wake permission unavailable")
++        }
++    }
++
++    fun sleepDisplay() {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && powerManager.isInteractive) {
++            val accepted = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
++            AppLog.i("ButtonShortcuts: display sleep accepted=$accepted")
++        }
++    }
++
++    fun showPowerMenu() {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && powerManager.isInteractive) {
++            val accepted = performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
++            AppLog.i("ButtonShortcuts: power menu accepted=$accepted")
++        }
++    }
++}
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt b/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt
-index 4da1d4aaa9792a03fffbcbf006b9dd90b8b46228..1c9ad68919fdf0cca836dad67caace9ad025b395 100644
+index 4da1d4aaa9792a03fffbcbf006b9dd90b8b46228..1b6a3b278169729b47ffac432892968cd14e7eb8 100644
 --- a/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt
 +++ b/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt
 @@ -69,6 +69,8 @@ class SettingsFragment : Fragment() {
@@ -1587,11 +1912,11 @@ index 4da1d4aaa9792a03fffbcbf006b9dd90b8b46228..1c9ad68919fdf0cca836dad67caace9a
      // Wireless items here only appear in Basic when the user connects wirelessly (see filterSettings).
      private val basicSettingIds = setOf(
 +        // Device maintenance (kept visible when this app is Android's default HOME activity)
-+        "deviceApps", "systemSettings",
++        "deviceApps", "systemSettings", "buttonShortcuts",
          // General
          "autoOptimize", "connectionMode", "appLanguage", "uiScale",
          // Wireless (shown in Basic only when WiFi is among the selected connection modes)
-@@ -623,6 +625,23 @@ class SettingsFragment : Fragment() {
+@@ -623,6 +625,35 @@ class SettingsFragment : Fragment() {
          val scrollState = settingsRecyclerView.layoutManager?.onSaveInstanceState()
          val items = mutableListOf<SettingItem>()
  
@@ -1612,10 +1937,22 @@ index 4da1d4aaa9792a03fffbcbf006b9dd90b8b46228..1c9ad68919fdf0cca836dad67caace9a
 +            onClick = { openSystemSettings() }
 +        ))
 +
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++            items.add(SettingItem.SettingEntry(
++                stableId = "buttonShortcuts",
++                nameResId = R.string.button_shortcuts,
++                value = getString(
++                    R.string.button_shortcuts_description,
++                    getString(R.string.button_shortcuts_service_label)
++                ),
++                onClick = { startDeviceSurface(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
++            ))
++        }
++
          // --- General Settings ---
          items.add(SettingItem.CategoryHeader("general", R.string.category_general))
  
-@@ -1771,6 +1790,32 @@ class SettingsFragment : Fragment() {
+@@ -1771,6 +1802,32 @@ class SettingsFragment : Fragment() {
          renderSettings(scrollState)
      }
  
@@ -1650,53 +1987,82 @@ index 4da1d4aaa9792a03fffbcbf006b9dd90b8b46228..1c9ad68919fdf0cca836dad67caace9a
          searchInput = view.findViewById(R.id.settingsSearch)
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/main/TouchLockController.kt b/app/src/main/java/com/andrerinas/openheadunit/main/TouchLockController.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..6cab443d0e792b5422ea2f5d512fa78f916134b1
+index 0000000000000000000000000000000000000000..7f9f9e734af9c6459ec1e23c6e94e7fc164f66fd
 --- /dev/null
 +++ b/app/src/main/java/com/andrerinas/openheadunit/main/TouchLockController.kt
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,74 @@
 +package com.andrerinas.openheadunit.main
 +
++import android.os.Handler
++import android.os.Looper
 +import android.view.KeyEvent
++import android.view.ViewConfiguration
 +import com.andrerinas.openheadunit.utils.AppLog
 +import kotlinx.coroutines.flow.MutableStateFlow
 +import kotlinx.coroutines.flow.asStateFlow
 +
-+/**
-+ * Process-local touch lock controlled by the XCover programmable side key.
-+ *
-+ * The state is deliberately not persisted. A process restart or crash therefore always returns
-+ * the device to an unlocked screen instead of risking an input lockout.
-+ */
++/** The rain lock is process-local so a restart always restores touch. */
 +object TouchLockController {
 +    const val HARDWARE_KEY_CODE = 1015
 +
 +    private val _locked = MutableStateFlow(false)
 +    val locked = _locked.asStateFlow()
 +
-+    fun handleKeyEvent(event: KeyEvent): Boolean {
-+        val wasLocked = _locked.value
-+        val consumed = handleKeyEvent(event.keyCode, event.action)
-+
-+        if (consumed && event.action == KeyEvent.ACTION_UP && wasLocked != _locked.value) {
-+            AppLog.i("TouchLock: ${if (_locked.value) "locked" else "unlocked"} by hardware key")
++    private var buttonService: ReceiverButtonService? = null
++    private val gestures by lazy {
++        val handler = Handler(Looper.getMainLooper())
++        OrangeKeyGestures(
++            doubleTapMillis = ViewConfiguration.getDoubleTapTimeout().toLong(),
++            holdMillis = ViewConfiguration.getLongPressTimeout().toLong(),
++            scheduleAt = { action, deadline -> handler.postAtTime(action, deadline) },
++            unschedule = handler::removeCallbacks,
++        ) { gesture ->
++            when (gesture) {
++                OrangeKeyGestures.Gesture.TAP -> toggleTouchLock()
++                OrangeKeyGestures.Gesture.DOUBLE_TAP -> buttonService?.sleepDisplay()
++                OrangeKeyGestures.Gesture.HOLD -> buttonService?.showPowerMenu()
++            }
 +        }
-+
-+        return consumed
 +    }
 +
-+    internal fun handleKeyEvent(keyCode: Int, action: Int): Boolean {
-+        if (keyCode != HARDWARE_KEY_CODE) return false
-+        if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return false
++    // Keep touch blocked during the double-tap window, before any indicator is drawn.
++    fun blocksTouch() = _locked.value || (buttonService != null && gestures.tapPending)
 +
-+        // Toggle on release so a long press and its repeated DOWN events can change state only once.
-+        if (action == KeyEvent.ACTION_UP) {
-+            _locked.value = !_locked.value
++    fun handleKeyEvent(event: KeyEvent): Boolean {
++        if (!isTouchableKeyEvent(event.keyCode, event.action)) return false
++
++        if (buttonService == null) {
++            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) toggleTouchLock()
++        } else if (event.action == KeyEvent.ACTION_DOWN) {
++            gestures.onDown(event.eventTime, event.repeatCount, event.isLongPress)
++        } else {
++            gestures.onUp(event.eventTime, event.isCanceled)
 +        }
 +        return true
 +    }
 +
-+    internal fun resetForTest() {
++    internal fun attachButtonService(service: ReceiverButtonService) {
++        buttonService = service
++    }
++
++    internal fun detachButtonService(service: ReceiverButtonService) {
++        if (buttonService === service) {
++            gestures.cancel()
++            buttonService = null
++        }
++    }
++
++    internal fun unlockForWake() {
++        gestures.cancel()
 +        _locked.value = false
++    }
++
++    internal fun isTouchableKeyEvent(keyCode: Int, action: Int): Boolean =
++        keyCode == HARDWARE_KEY_CODE && (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP)
++
++    private fun toggleTouchLock() {
++        _locked.value = !_locked.value
++        AppLog.i("TouchLock: ${if (_locked.value) "locked" else "unlocked"} by hardware key")
 +    }
 +}
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/main/TouchLockOverlay.kt b/app/src/main/java/com/andrerinas/openheadunit/main/TouchLockOverlay.kt
@@ -19896,6 +20262,42 @@ J)Vd$N@Go>gbV~pL
 literal 0
 HcmV?d00001
 
+diff --git a/app/src/main/res/drawable/bg_instrument_home.xml b/app/src/main/res/drawable/bg_instrument_home.xml
+index eff9b9b9ebe8875911fcb472ac748994674c85fc..f3da4b882486f6288c20ecf2a9393ca7d728fdb2 100644
+--- a/app/src/main/res/drawable/bg_instrument_home.xml
++++ b/app/src/main/res/drawable/bg_instrument_home.xml
+@@ -1,20 +1,12 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item>
+-        <shape>
+-            <solid android:color="#050506" />
+-        </shape>
+-    </item>
+-    <item android:right="330dp" android:bottom="60dp">
+-        <shape android:shape="rectangle">
+-            <gradient
+-                android:type="radial"
+-                android:centerX="0.54"
+-                android:centerY="0.52"
+-                android:gradientRadius="360dp"
+-                android:startColor="#303A1D"
+-                android:centerColor="#12170D"
+-                android:endColor="#00000000" />
+-        </shape>
+-    </item>
+-</layer-list>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <gradient
++        android:type="radial"
++        android:centerX="0.50"
++        android:centerY="0.47"
++        android:gradientRadius="112%p"
++        android:startColor="#303A1D"
++        android:centerColor="#12170D"
++        android:endColor="#050506" />
++</shape>
 diff --git a/app/src/main/res/drawable/bg_touch_lock_indicator.xml b/app/src/main/res/drawable/bg_touch_lock_indicator.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..b92070a6575d67b1cca0387b20ee42bba64658c8
@@ -20969,10 +21371,10 @@ index 0beda33845ef19d060745aaa532fd8c24557d2b5..ef05e534d40ff4e0e9106ac6c6781a0c
 \ No newline at end of file
 +</navigation>
 diff --git a/app/src/main/res/values-pt-rBR/strings.xml b/app/src/main/res/values-pt-rBR/strings.xml
-index 9bb069efa3d98fad82bc37cdc0cd92e5aa99dbda..f47eb9252dd403eb2d9f12b816f87eee922f0581 100644
+index 9bb069efa3d98fad82bc37cdc0cd92e5aa99dbda..0f9601505c2740e5df39c192e76e323c62985c72 100644
 --- a/app/src/main/res/values-pt-rBR/strings.xml
 +++ b/app/src/main/res/values-pt-rBR/strings.xml
-@@ -9,37 +9,63 @@
+@@ -9,37 +9,72 @@
      <string name="allowed">Permitido</string>
      <string name="ignored">Ignorado</string>
      <string name="exit">Sair</string>
@@ -21038,6 +21440,15 @@ index 9bb069efa3d98fad82bc37cdc0cd92e5aa99dbda..f47eb9252dd403eb2d9f12b816f87eee
 +    <string name="system_settings_description">Gerenciar Wi-Fi, Bluetooth, tela e outras configurações deste dispositivo</string>
 +    <string name="system_settings_accessibility">Abrir configurações do sistema</string>
 +    <string name="receiver_settings_accessibility">Abrir configurações do receptor</string>
++    <string name="button_shortcuts">Atalhos do botão</string>
++    <string name="button_shortcuts_description">Ative %1$s em Acessibilidade para acender ou apagar a tela e abrir o menu de energia.</string>
++    <string name="button_shortcuts_service_label">Atalhos do botão do Open Headunit</string>
++    <string name="button_shortcuts_service_description">Usa o botão programável para acender ou apagar a tela e abrir o menu de energia.</string>
++
++    <!-- Unplug sleep (device admin, force-lock only) -->
++    <string name="screen_off_admin_label">Apagar tela ao desplugar</string>
++    <string name="screen_off_admin_description">Bloqueia a tela quando a energia externa é removida, para o receptor estacionado não ficar aceso.</string>
++    <string name="screen_off_admin_explanation">Necessária apenas para apagar a tela quando o carregador é desconectado. Nenhuma outra capacidade de administrador é usada.</string>
 +    <string name="device_surface_unavailable">Esta tela do dispositivo não está disponível.</string>
 +    <string name="no_paired_bluetooth_devices">Nenhum dispositivo Bluetooth pareado foi encontrado.</string>
 +    <string name="unknown_bluetooth_device">Dispositivo sem nome</string>
@@ -21064,7 +21475,7 @@ index 9bb069efa3d98fad82bc37cdc0cd92e5aa99dbda..f47eb9252dd403eb2d9f12b816f87eee
      <string name="video">Android Auto</string>
      <string name="self_mode">Self Mode</string>
      <string name="to_android_auto">Ir para o Android Auto</string>
-@@ -202,9 +228,11 @@
+@@ -202,9 +237,11 @@
      <string name="auto_start_oem_warning">Este dispositivo pode exigir a ativação do início automático e a remoção da otimização de bateria ou restrições em segundo plano para este aplicativo.\n\nEm centrais multimídia com Quick Boot (inicialização rápida), o início automático pode não funcionar. Procure \"DuraSpeed\" nas configurações do sistema e ative este aplicativo lá. Em algumas centrais, o DuraSpeed está oculto e você pode precisar de um aplicativo como \"Hidden Settings\" para encontrá-lo. Se você não tem DuraSpeed, tente desativar o Quick Boot.</string>
      <string name="auto_start_on_boot_label">Iniciar na inicialização</string>
      <string name="auto_start_on_boot_description">Abrir o app automaticamente quando o dispositivo iniciar. Requer a permissão \'Exibir sobre outros apps\' no Android 10+</string>
@@ -21077,7 +21488,7 @@ index 9bb069efa3d98fad82bc37cdc0cd92e5aa99dbda..f47eb9252dd403eb2d9f12b816f87eee
      <string name="bt_device_not_set">Não definido</string>
      <string name="bt_permission_denied_title">Permissão de Bluetooth necessária</string>
      <string name="bt_permission_denied_message">A permissão de Bluetooth é necessária para selecionar dispositivos pareados. Conceda-a nas configurações do app.</string>
-@@ -447,7 +475,7 @@
+@@ -447,7 +484,7 @@
      <string name="kill_on_disconnect_screen_on_warning">Você tem \"Iniciar ao ligar a tela\" ativado. Esta configuração abre o app toda vez que a tela é ligada. Combinado com fechar ao desconectar, o app será fechado após a desconexão, mas reabrirá imediatamente quando a tela ligar novamente, criando um loop de reinício.</string>
      <string name="kill_on_disconnect_conflicts_disabled">As configurações conflitantes foram desativadas</string>
      <string name="wifi_disabled_info">Info: O Wi-Fi está desativado.</string>
@@ -21086,7 +21497,7 @@ index 9bb069efa3d98fad82bc37cdc0cd92e5aa99dbda..f47eb9252dd403eb2d9f12b816f87eee
  
      <!-- Vehicle Info Settings -->
      <string name="vehicle_info_settings">Informações do veículo</string>
-@@ -561,7 +589,7 @@
+@@ -561,7 +598,7 @@
      <string name="mic_auto_gain_control">Controle automático de ganho (AGC)</string>
      <string name="mic_auto_gain_control_description">Ajusta automaticamente o volume do microfone. Desative se o volume estiver instável.</string>
      <string name="mic_feature_unsupported">Este recurso não é compatível com seu dispositivo.</string>
@@ -21096,10 +21507,10 @@ index 9bb069efa3d98fad82bc37cdc0cd92e5aa99dbda..f47eb9252dd403eb2d9f12b816f87eee
      <string name="wifi_autostart_content">Conectado a %s. Toque para iniciar o Android Auto.</string>
  
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index 1b9803d36d66892580fa5bbba0d465024e712280..18d7c57b739ca1192706eff9345bf549c8ec34c4 100644
+index 1b9803d36d66892580fa5bbba0d465024e712280..34eac172ea818c97a28c4163e700a6f1e0413cf3 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
-@@ -172,37 +172,63 @@
+@@ -172,37 +172,72 @@
      <string name="allowed">Allowed</string>
      <string name="ignored">Ignored</string>
      <string name="exit">Exit</string>
@@ -21165,6 +21576,15 @@ index 1b9803d36d66892580fa5bbba0d465024e712280..18d7c57b739ca1192706eff9345bf549
 +    <string name="system_settings_description">Manage Wi-Fi, Bluetooth, display, and other settings on this device</string>
 +    <string name="system_settings_accessibility">Open system settings</string>
 +    <string name="receiver_settings_accessibility">Open receiver settings</string>
++    <string name="button_shortcuts">Button shortcuts</string>
++    <string name="button_shortcuts_description">Enable %1$s in Accessibility to wake or sleep the display and open the power menu.</string>
++    <string name="button_shortcuts_service_label">Open Headunit Button shortcuts</string>
++    <string name="button_shortcuts_service_description">Uses the programmable button to wake or sleep the display and open the power menu.</string>
++
++    <!-- Unplug sleep (device admin, force-lock only) -->
++    <string name="screen_off_admin_label">Unplug screen-off</string>
++    <string name="screen_off_admin_description">Locks the screen when external power is removed so a parked receiver does not stay lit.</string>
++    <string name="screen_off_admin_explanation">Needed only to turn the screen off when the charger is unplugged. No other device-admin capability is used.</string>
 +    <string name="device_surface_unavailable">This device screen is not available.</string>
 +    <string name="no_paired_bluetooth_devices">No paired Bluetooth devices were found.</string>
 +    <string name="unknown_bluetooth_device">Unnamed device</string>
@@ -21191,7 +21611,7 @@ index 1b9803d36d66892580fa5bbba0d465024e712280..18d7c57b739ca1192706eff9345bf549
      <string name="video">Android Auto</string>
      <string name="self_mode">Self Mode</string>
      <string name="to_android_auto">To Android Auto</string>
-@@ -384,7 +410,9 @@
+@@ -384,7 +419,9 @@
      <string name="auto_start_on_boot_description">Open the app automatically when the device starts up. Requires \'Display over other apps\' permission on Android 10+</string>
      <string name="auto_start_screen_on_label">Start on screen on</string>
      <string name="auto_start_screen_on_description">Open the app every time the screen turns on. Ideal for head units that never fully shut down or use fast boot modes where the other auto-start options don\'t work. Not recommended for phones or tablets.</string>
@@ -21202,7 +21622,7 @@ index 1b9803d36d66892580fa5bbba0d465024e712280..18d7c57b739ca1192706eff9345bf549
      <string name="bt_device_not_set">Not set</string>
      <string name="auto_start_wifi_label">Auto-start on WiFi</string>
      <string name="auto_start_wifi_description">Automatically open Open Headunit when connected to a specific WiFi SSID.</string>
-@@ -709,8 +737,8 @@
+@@ -709,8 +746,8 @@
      <string name="kill_on_disconnect_screen_on_warning">You have \"Start on screen on\" enabled. This setting opens the app every time the screen turns on. Combined with closing on disconnect, the app will close after disconnection but reopen immediately when the screen turns on again, creating a restart loop.</string>
  
      <string name="wifi_disabled_info">Info: Wi-Fi is disabled.</string>
@@ -21213,6 +21633,31 @@ index 1b9803d36d66892580fa5bbba0d465024e712280..18d7c57b739ca1192706eff9345bf549
  
      <!-- Vehicle Info Settings -->
      <string name="vehicle_info_settings">Vehicle information</string>
+diff --git a/app/src/main/res/xml/device_admin_screen_off.xml b/app/src/main/res/xml/device_admin_screen_off.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..5c12feab15cdd2c4e863f4552a0e19a9182e9eef
+--- /dev/null
++++ b/app/src/main/res/xml/device_admin_screen_off.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Force-lock only: the single policy needed for DevicePolicyManager.lockNow(). -->
++<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
++    <uses-policies>
++        <force-lock />
++    </uses-policies>
++</device-admin>
+diff --git a/app/src/main/res/xml/receiver_button_service.xml b/app/src/main/res/xml/receiver_button_service.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..5e01eb97cf71697e303ae0cac22f6abcfe0d54be
+--- /dev/null
++++ b/app/src/main/res/xml/receiver_button_service.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
++    android:accessibilityFeedbackType="feedbackGeneric"
++    android:accessibilityFlags="flagRequestFilterKeyEvents"
++    android:canRequestFilterKeyEvents="true"
++    android:description="@string/button_shortcuts_service_description" />
 diff --git a/app/src/test/java/com/andrerinas/headunitrevived/connection/NativeAaHandshakeManagerTest.kt b/app/src/test/java/com/andrerinas/headunitrevived/connection/NativeAaHandshakeManagerTest.kt
 index c4468436dbb7b27a3e5106565d47532471dcc2ae..abd92e922a390ebca58b1944dd5a8bb5d0f630b6 100644
 --- a/app/src/test/java/com/andrerinas/headunitrevived/connection/NativeAaHandshakeManagerTest.kt
@@ -21612,6 +22057,65 @@ index 71f45ccfa2c0bb27f5523d139ec020cf0d9f7a23..988e6dbe3d44276edbee4300dbac33a5
 +        assertTrue(home.contains("wifi.stateDescription = description"))
      }
  }
+diff --git a/app/src/test/java/com/andrerinas/headunitrevived/main/PowerScreenOffPolicyContractTest.kt b/app/src/test/java/com/andrerinas/headunitrevived/main/PowerScreenOffPolicyContractTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c0476147c6de4b12dd167acb148c4ddd86985b1
+--- /dev/null
++++ b/app/src/test/java/com/andrerinas/headunitrevived/main/PowerScreenOffPolicyContractTest.kt
+@@ -0,0 +1,53 @@
++package com.andrerinas.headunitrevived.main
++
++import java.io.File
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class PowerScreenOffPolicyContractTest {
++
++    @Test
++    fun `unplugging schedules a debounced screen lock`() {
++        val receiver = File(
++            "src/main/java/com/andrerinas/openheadunit/app/PowerConnectedReceiver.kt"
++        ).readText()
++
++        assertTrue(receiver.contains("Intent.ACTION_POWER_DISCONNECTED"))
++        assertTrue(receiver.contains("PowerScreenOffController.scheduleSleep(context)"))
++        assertTrue(receiver.contains("PowerScreenOffController.cancelPendingSleep()"))
++    }
++
++    @Test
++    fun `screen lock is admin-gated and debounced without keep-screen flags`() {
++        val controller = File(
++            "src/main/java/com/andrerinas/openheadunit/app/PowerScreenOffController.kt"
++        ).readText()
++
++        assertTrue(controller.contains("DISCONNECT_DEBOUNCE_MS = 2_000L"))
++        assertTrue(controller.contains("isAdminActive"))
++        assertTrue(controller.contains("lockNow()"))
++        assertFalse(controller.contains("FLAG_KEEP_SCREEN_ON"))
++        assertFalse(controller.contains("goToSleep"))
++    }
++
++    @Test
++    fun `device admin declares only the force-lock policy`() {
++        val policy = File("src/main/res/xml/device_admin_screen_off.xml").readText()
++
++        assertTrue(policy.contains("<force-lock />"))
++        assertFalse(policy.contains("wipe-data"))
++        assertFalse(policy.contains("reset-password"))
++        assertFalse(policy.contains("disable-camera"))
++    }
++
++    @Test
++    fun `manifest wires both power actions and the admin receiver`() {
++        val manifest = File("src/main/AndroidManifest.xml").readText()
++
++        assertTrue(manifest.contains("android.intent.action.ACTION_POWER_DISCONNECTED"))
++        assertTrue(manifest.contains("PowerOffDeviceAdminReceiver"))
++        assertTrue(manifest.contains("BIND_DEVICE_ADMIN"))
++        assertTrue(manifest.contains("@xml/device_admin_screen_off"))
++    }
++}
 diff --git a/app/src/test/java/com/andrerinas/headunitrevived/main/UnpluggedPowerPolicyContractTest.kt b/app/src/test/java/com/andrerinas/headunitrevived/main/UnpluggedPowerPolicyContractTest.kt
 index 5e5ff07cacdf83ecf87f7768cbeae8c5cd9c4fff..9e8534425345fccd4ae371dca49e03c4c8dcd8ab 100644
 --- a/app/src/test/java/com/andrerinas/headunitrevived/main/UnpluggedPowerPolicyContractTest.kt
@@ -21663,82 +22167,206 @@ index 5e5ff07cacdf83ecf87f7768cbeae8c5cd9c4fff..9e8534425345fccd4ae371dca49e03c4
 +        assertTrue(service.contains("nativeAaHandshakeManager?.manualPoke(mac)"))
 +    }
  }
+diff --git a/app/src/test/java/com/andrerinas/openheadunit/main/OrangeKeyGesturesTest.kt b/app/src/test/java/com/andrerinas/openheadunit/main/OrangeKeyGesturesTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..77a3e62a21ffe0b6f2cf8d6bafe841f358cf03fd
+--- /dev/null
++++ b/app/src/test/java/com/andrerinas/openheadunit/main/OrangeKeyGesturesTest.kt
+@@ -0,0 +1,165 @@
++package com.andrerinas.openheadunit.main
++
++import com.andrerinas.openheadunit.main.OrangeKeyGestures.Gesture
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class OrangeKeyGesturesTest {
++    @Test
++    fun `single tap is pending synchronously and resolves after the double tap interval`() {
++        val fixture = Fixture()
++        fixture.tap(100, 150)
++
++        assertTrue(fixture.recognizer.tapPending)
++        fixture.runScheduledThrough(449)
++        assertTrue(fixture.gestures.isEmpty())
++        fixture.runScheduledThrough(450)
++
++        assertEquals(listOf(Gesture.TAP), fixture.gestures)
++        assertFalse(fixture.recognizer.tapPending)
++    }
++
++    @Test
++    fun `second down reserves the double tap until release even past first deadline`() {
++        val fixture = Fixture()
++        fixture.tap(100, 150)
++        fixture.recognizer.onDown(430, repeatCount = 0)
++        fixture.runScheduledThrough(500)
++
++        assertTrue(fixture.recognizer.tapPending)
++        assertTrue(fixture.gestures.isEmpty())
++        fixture.recognizer.onUp(520, canceled = false)
++        fixture.runScheduledThrough(1_000)
++
++        assertEquals(listOf(Gesture.DOUBLE_TAP), fixture.gestures)
++        assertFalse(fixture.recognizer.tapPending)
++    }
++
++    @Test
++    fun `late second down flushes the expired tap even if its callback was delayed`() {
++        val fixture = Fixture()
++        fixture.tap(100, 150)
++        fixture.recognizer.onDown(451, repeatCount = 0)
++
++        assertEquals(listOf(Gesture.TAP), fixture.gestures)
++        assertFalse(fixture.recognizer.tapPending)
++        fixture.recognizer.onUp(500, canceled = false)
++        fixture.runScheduledThrough(800)
++
++        assertEquals(listOf(Gesture.TAP, Gesture.TAP), fixture.gestures)
++    }
++
++    @Test
++    fun `hold emits on release once despite repeated downs`() {
++        val fixture = Fixture()
++        fixture.recognizer.onDown(100, repeatCount = 0)
++        fixture.recognizer.onDown(599, repeatCount = 1)
++
++        assertTrue(fixture.gestures.isEmpty())
++        fixture.recognizer.onUp(600, canceled = false)
++        fixture.recognizer.onUp(601, canceled = false)
++
++        assertEquals(listOf(Gesture.HOLD), fixture.gestures)
++        assertFalse(fixture.recognizer.tapPending)
++    }
++
++    @Test
++    fun `long repeat confirms a hold even if the release carries the original timestamp`() {
++        val fixture = Fixture()
++        fixture.recognizer.onDown(100, repeatCount = 0)
++        fixture.recognizer.onDown(600, repeatCount = 1)
++        assertTrue(fixture.gestures.isEmpty())
++
++        fixture.recognizer.onUp(100, canceled = false)
++
++        assertEquals(listOf(Gesture.HOLD), fixture.gestures)
++    }
++
++    @Test
++    fun `platform long press flag wins when repeat timestamps omit the elapsed hold`() {
++        val fixture = Fixture()
++        fixture.recognizer.onDown(100, repeatCount = 0)
++        fixture.recognizer.onDown(100, repeatCount = 1, longPress = true)
++        fixture.recognizer.onUp(100, canceled = false)
++
++        assertEquals(listOf(Gesture.HOLD), fixture.gestures)
++    }
++
++    @Test
++    fun `a new press replaces a stale down after an interrupted key stream`() {
++        val fixture = Fixture()
++        fixture.recognizer.onDown(100, repeatCount = 0)
++        fixture.tap(900, 950)
++        fixture.runScheduledThrough(1_250)
++
++        assertEquals(listOf(Gesture.TAP), fixture.gestures)
++    }
++
++    @Test
++    fun `hold after a tap emits only the hold`() {
++        val fixture = Fixture()
++        fixture.tap(100, 150)
++        fixture.recognizer.onDown(300, repeatCount = 0)
++        fixture.runScheduledThrough(600)
++        fixture.recognizer.onUp(800, canceled = false)
++
++        assertEquals(listOf(Gesture.HOLD), fixture.gestures)
++        assertFalse(fixture.recognizer.tapPending)
++    }
++
++    @Test
++    fun `canceled second press discards pending gesture and orphan events are ignored`() {
++        val fixture = Fixture()
++        fixture.recognizer.onDown(50, repeatCount = 1)
++        fixture.recognizer.onUp(70, canceled = false)
++        fixture.tap(100, 150)
++        fixture.recognizer.onDown(300, repeatCount = 0)
++        fixture.recognizer.onUp(800, canceled = true)
++        fixture.runScheduledThrough(1_000)
++
++        assertTrue(fixture.gestures.isEmpty())
++        assertFalse(fixture.recognizer.tapPending)
++    }
++
++    @Test
++    fun `canceled tap callback cannot emit a newer tap`() {
++        val fixture = Fixture()
++        fixture.tap(100, 150)
++        val staleCallback = fixture.scheduled.keys.single()
++        fixture.recognizer.cancel()
++        assertFalse(fixture.recognizer.tapPending)
++        fixture.tap(220, 260)
++        staleCallback.run()
++
++        assertTrue(fixture.gestures.isEmpty())
++        fixture.runScheduledThrough(560)
++        assertEquals(listOf(Gesture.TAP), fixture.gestures)
++    }
++
++    private class Fixture {
++        val gestures = mutableListOf<Gesture>()
++        val scheduled = mutableMapOf<Runnable, Long>()
++        val recognizer = OrangeKeyGestures(
++            doubleTapMillis = 300,
++            holdMillis = 500,
++            scheduleAt = { callback, time -> scheduled[callback] = time },
++            unschedule = { scheduled.remove(it) },
++            onGesture = { gestures += it },
++        )
++
++        fun tap(downTime: Long, upTime: Long) {
++            recognizer.onDown(downTime, repeatCount = 0)
++            recognizer.onUp(upTime, canceled = false)
++        }
++
++        fun runScheduledThrough(time: Long) {
++            val due = scheduled.filterValues { it <= time }
++            due.keys.forEach { callback ->
++                scheduled.remove(callback)
++                callback.run()
++            }
++        }
++    }
++}
 diff --git a/app/src/test/java/com/andrerinas/openheadunit/main/TouchLockControllerTest.kt b/app/src/test/java/com/andrerinas/openheadunit/main/TouchLockControllerTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..88988097a62ced53f6ecb9efc0f021c60cbe82c1
+index 0000000000000000000000000000000000000000..9f33dc1f8f44b464f048b09478ebe975553c503e
 --- /dev/null
 +++ b/app/src/test/java/com/andrerinas/openheadunit/main/TouchLockControllerTest.kt
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,20 @@
 +package com.andrerinas.openheadunit.main
 +
 +import android.view.KeyEvent
-+import org.junit.After
 +import org.junit.Assert.assertFalse
 +import org.junit.Assert.assertTrue
-+import org.junit.Before
 +import org.junit.Test
 +
 +class TouchLockControllerTest {
-+    @Before
-+    fun setUp() {
-+        TouchLockController.resetForTest()
-+    }
-+
-+    @After
-+    fun tearDown() {
-+        TouchLockController.resetForTest()
-+    }
-+
-+    @Test
-+    fun `captured XCover key toggles only once when released`() {
-+        assertFalse(TouchLockController.locked.value)
-+
-+        assertTrue(
-+            TouchLockController.handleKeyEvent(
-+                TouchLockController.HARDWARE_KEY_CODE,
-+                KeyEvent.ACTION_DOWN,
-+            ),
-+        )
-+        assertFalse(TouchLockController.locked.value)
-+
-+        assertTrue(
-+            TouchLockController.handleKeyEvent(
-+                TouchLockController.HARDWARE_KEY_CODE,
-+                KeyEvent.ACTION_UP,
-+            ),
-+        )
-+        assertTrue(TouchLockController.locked.value)
-+
-+        TouchLockController.handleKeyEvent(
-+            TouchLockController.HARDWARE_KEY_CODE,
-+            KeyEvent.ACTION_DOWN,
-+        )
-+        TouchLockController.handleKeyEvent(
-+            TouchLockController.HARDWARE_KEY_CODE,
-+            KeyEvent.ACTION_UP,
-+        )
-+        assertFalse(TouchLockController.locked.value)
-+    }
-+
-+    @Test
-+    fun `unrelated hardware keys remain available to their existing handlers`() {
-+        assertFalse(
-+            TouchLockController.handleKeyEvent(
-+                KeyEvent.KEYCODE_VOLUME_UP,
-+                KeyEvent.ACTION_UP,
-+            ),
-+        )
-+        assertFalse(TouchLockController.locked.value)
-+    }
-+
 +    @Test
 +    fun `captured device key code remains the verified 1015`() {
-+        assertTrue(TouchLockController.HARDWARE_KEY_CODE == 1015)
++        assertTrue(TouchLockController.isTouchableKeyEvent(1015, KeyEvent.ACTION_DOWN))
++        assertTrue(TouchLockController.isTouchableKeyEvent(1015, KeyEvent.ACTION_UP))
++    }
++
++    @Test
++    fun `unrelated keys and non-press actions pass through`() {
++        assertFalse(TouchLockController.isTouchableKeyEvent(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.ACTION_UP))
++        assertFalse(TouchLockController.isTouchableKeyEvent(1015, KeyEvent.ACTION_MULTIPLE))
 +    }
 +}
 diff --git a/app/src/test/java/com/andrerinas/openheadunit/main/TouchLockIntegrationContractTest.kt b/app/src/test/java/com/andrerinas/openheadunit/main/TouchLockIntegrationContractTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..15f18a910bfae9ec1bcf9ce900a9725ca1f6accb
+index 0000000000000000000000000000000000000000..5bd640c70bfa7fdbfcc708c360df1980cbb94636
 --- /dev/null
 +++ b/app/src/test/java/com/andrerinas/openheadunit/main/TouchLockIntegrationContractTest.kt
 @@ -0,0 +1,36 @@
@@ -21766,11 +22394,11 @@ index 0000000000000000000000000000000000000000..15f18a910bfae9ec1bcf9ce900a9725c
 +        ).readText()
 +
 +        assertTrue(baseActivity.contains("TouchLockOverlay.install(this)"))
-+        assertTrue(baseActivity.contains("if (TouchLockController.locked.value) return true"))
++        assertTrue(baseActivity.contains("if (TouchLockController.blocksTouch()) return true"))
 +        assertTrue(surfaceActivity.contains("TouchLockOverlay.install(this)"))
-+        assertTrue(surfaceActivity.contains("if (TouchLockController.locked.value) return true"))
++        assertTrue(surfaceActivity.contains("if (TouchLockController.blocksTouch()) return true"))
 +        assertTrue(projectionActivity.contains("TouchLockController.handleKeyEvent(event)"))
-+        assertTrue(projectionActivity.contains("if (TouchLockController.locked.value) return true"))
++        assertTrue(projectionActivity.contains("if (TouchLockController.blocksTouch()) return true"))
 +        assertTrue(overlay.contains("android:layout_width=\"match_parent\""))
 +        assertTrue(overlay.contains("android:layout_height=\"match_parent\""))
 +        assertTrue(overlay.contains("android:clickable=\"true\""))

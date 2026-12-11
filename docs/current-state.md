@@ -1,8 +1,8 @@
 ---
 title: Canonical installed state
 status: current
-last_verified: 2026-08-06
-last_updated: 2026-09-04
+last_verified: 2026-12-11
+last_updated: 2026-12-11
 audience: operators, maintainers, and LLM agents
 ---
 
@@ -27,14 +27,12 @@ This file is the source of truth for what is currently installed, configured, ve
 
 | Item | State | Evidence level |
 |---|---|---|
-| Active app label | `Open Headunit TPMS` | Verified with `aapt` and on-device install |
+| Active app label | Open Headunit | Verified with `aapt` and on-device install |
 | Active package | `com.andrerinas.headunitrevived.hfpslc` | Verified |
-| Version | `3.2.0-hfp-slc`, version code **99** currently installed; **rollback to v0.3.0 (vc95) pending** — the device was unreachable (away from home Wi-Fi) when the owner shelved the fuel feature on 2026-10-06 | Verified on-device after `install -r` on 2026-09-04 |
-| Local lite build artifact | `tmp/ohu-proof/.../com.andrerinas.headunitrevived.hfpslc_3.2.0-hfp-slc_debug.apk` (not versioned; reproducible from patches) | Digest matches installed |
-| Rollback command | `adb -s <serial> install -r tmp/release/v0.3.0/open-headunit-tpms-xcover-v0.3.0-debug.apk` then relaunch the app | Restores the published release; preserves settings and launcher role |
-
-| Public receiver release | `v0.3.0` (version code 95) | Superseded on-device on 2026-09-04; exact candidate remains published as the rollback reference. On-device `v0.3.0` verification history (projection, reconnection, launcher) applies to the same patch lineage; the vc97 delta is fuel-overlay-only and unit-tested, with on-device projection re-check pending the next ride |
-| Rollback to release | Install [`tmp/release/v0.3.0/open-headunit-tpms-xcover-v0.3.0-debug.apk`](../tmp/release/v0.3.0/open-headunit-tpms-xcover-v0.3.0-debug.apk) with `adb install -r` | Local artifact verified; note `tmp/` is not versioned source |
+| Version | `3.2.0-hfp-slc`, version code **104** | Verified on-device after `install -r` on 2026-12-11 |
+| Local receiver APK | `tmp/apks/open-headunit-vc104-home-glow-debug.apk` | Installed base APK digest matches the [APK ledger](../apks/README.md) |
+| Rollback | Install the saved debug APK with `adb -s <serial> install -r -d tmp/apks/open-headunit-vc103-button-shortcuts-debug.apk`, then relaunch | Verified the saved version 103 APK against the installed digest before updating |
+| Public receiver release | `v0.3.0` (version code 95) | Historical public rollback reference |
 | Official Open Headunit | installed but disabled as rollback | Verified in cleanup record |
 | HeadlessUnit | installed but disabled; not in the validated path | Historical/rollback |
 | App default language | English base resources; system locale selected by default | Verified by resources and locale test |
@@ -71,16 +69,17 @@ See [`../apks/README.md`](../apks/README.md) for source, certificate, and rollba
 | Automatic battery saver | 20% |
 | Thermal limits | unchanged |
 | Android default launcher | receiver `MainActivity`; One UI Home retained only for rollback |
-| Receiver ART filter | `speed`; reapplied and read back after the final APK installation |
+| Receiver ART filter | `speed` was recorded on the earlier launcher build |
 | System animation scales | window, transition, and animator duration all `0.5` |
 | Wireless ADB after boot | app may restore `adb_wifi_enabled=1` after one-time `WRITE_SECURE_SETTINGS` grant |
-| Rain touch lock | programmable side key `keyCode 1015`; home interception verified on the physical XCover; projection path contract-tested |
+| Programmable key | Android Accessibility service enabled. One press toggles the app’s rain lock, two request display sleep, and a hold and release while lit opens the Android power menu. A physical single press from display sleep woke the SM-G715U1 and cleared the app’s rain-lock state. |
 
 Brightness 255 and Samsung Extra Brightness are intentionally retained because direct-sun legibility is safety-relevant for this installation. Samsung documents Extra Brightness for strong/direct sunlight and notes its higher battery use. The XCover Pro uses a TFT display, so AMOLED burn-in guidance does not apply. Thermal protections remain unchanged; direct-sun, charging, and navigation-load temperature measurement is still pending. See Samsung's [XCover Pro specifications](https://www.samsung.com/us/business/support/owners/product/galaxy-xcover-pro-unlocked/), [Extra Brightness guidance](https://www.samsung.com/us/support/answer/ANS10003662/), and [overheating guidance](https://www.samsung.com/hk_en/support/mobile-devices/how-to-prevent-the-overheating-of-your-galaxy-device/).
 
 ## Dedicated home and copy
 
-- **Installed:** the home shows Android Auto, TPMS, audio output role, receiver settings, a native **Apps** action, and the olive motorcycle image.
+- **Installed:** the home shows Android Auto, audio output role, receiver settings, a native **Apps** action, and the olive motorcycle image.
+- The olive background fades across the full home, centered behind the motorcycle. The former TPMS column is absent. [Physical XCover screenshot](../artifacts/ui/xcover-home-continuous-glow-vc104-20261211.png)
 - The receiver app is selected as Android's default `HOME` app. **Apps** is anchored at the left of the 66 dp bottom bar; **Connect** is anchored at the right. Both are 48 dp high with 9 dp top/bottom and matching 9 dp outer insets.
 - **Apps** opens the receiver app's built-in two-column drawer. **System settings** is its pinned first item; other enabled launchable apps flow left-to-right and top-to-bottom in alphabetical order. Each card centers its icon and label together. The header has only a Back action: both that action and Android Back return to receiver home, while pressing Back from System Settings returns to the drawer first. One UI Home is not a daily navigation route.
 - The idle state does not render `READY` or `PRONTO`. `Connecting…` and `Return` are expressed only through the Android Auto button, with localized accessible state copy.
@@ -94,7 +93,7 @@ Brightness 255 and Samsung Extra Brightness are intentionally retained because d
 - `DedicatedCopyContractTest` enforces role-based public copy and the generic application label.
 - Yamaha/Tracer imagery is enabled in the current build as a personal, non-commercial fair-use theme; it does not imply sponsorship, endorsement, or affiliation.
 - The restored layout was verified at 2400×1080 on an Android 15 emulator and on the physical XCover.
-- The programmable side key disables application touch without stopping Android Auto, audio, or the display. A second press restores touch; app process restart fails safe to unlocked input.
+- A short programmable-key press toggles application touch. The receiver blocks touch while distinguishing a single press from a double press. Restarting the app restores touch. See [Button shortcuts and rain lock](dedicated-home-ui.md#rain-touch-lock).
 
 ## TPMS
 
@@ -138,7 +137,7 @@ harness). The implementation is preserved in `patches/experimental/open-headunit
 (clean-patch proven; 122 unit tests) with full design notes in `docs/fuel-obd-integration.md`.
 The canonical incremental patch was restored to the v0.3.0 state.
 
-## Installed TPMS source candidate
+## Historical TPMS source candidate
 
 Version code 95 retains the user-started, 30-second activation capture with stable candidate order. Static inspection of MotorCare 1.3.0 yielded a provisional `TPMS1`/`TPMS2` identity rule and six-digit sensor identifier. Installation is not physical sensor evidence: the actual LEEPEE/MotorCare kit must still be captured before this is considered compatible or able to decode telemetry.
 
@@ -147,6 +146,10 @@ Version code 95 retains the user-started, 30-second activation capture with stab
 Cleanup batches use `pm disable-user --user 0`, not removal. Matching rollback scripts re-enable every package. The active architecture preserves System UI, Settings, One UI Home, keyboard, Bluetooth, Wi-Fi, location, Play Services, OTA updater, Package Installer, and internal telephony/connectivity providers.
 
 ## Verified test set
+
+- Version 104 applies from the pinned upstream source and passes the full clean-patch build with 78 unit tests. The installed background and home controls were verified on the physical XCover at native 2340×1080 and with a temporary 2400×1080 display-size override. The native size was restored afterward. The app reached home on a cold launch, and the orange-button service was re-enabled and verified bound after the force-stop check.
+- On the SM-G715U1, ADB key events toggled the rain lock and turned the display off with a double press. An immediate **Apps** tap after the lock key was blocked, and the same tap opened the drawer after unlock. A timed 750 ms press displayed Samsung’s **Power off** and **Restart** options.
+- The owner double-pressed the physical orange key to put the display to sleep, then woke it on the first physical press on version 103. The receiver log recorded both actions. Injected keys from display-off did not exercise the same wake path. The stock Samsung XCover shortcut setting remained disabled for the physical test.
 
 - patched Open Headunit unit tests and `assembleGithubDebug`;
 - clean application of both repository patches, full unit suite, and APK assembly for the exact installed `v0.3.0` version-code-95 candidate;
@@ -176,6 +179,7 @@ Cleanup batches use `pm disable-user --user 0`, not removal. Matching rollback s
 8. Repeat the touch-lock interception check during a live Android Auto projection.
 9. Reassess the Yamaha/Tracer theme if the project's personal, non-commercial scope changes.
 10. Repeat the overnight unplugged discharge measurement with version code 95; retry cancellation is verified on the earlier baseline, but the long-duration battery improvement is not yet measured.
+11. Repeat display sleep, wake, and the system power menu during live Android Auto projection.
 
 ## Public repository privacy state
 

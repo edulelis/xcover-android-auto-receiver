@@ -146,7 +146,7 @@ No companion app needs to be opened on the projecting phone. During projection, 
 
 When external power is removed, automatic Android Auto wake retries stop so the parked receiver does not repeatedly wake its wireless subsystem. **Connect** remains available for an explicit manual attempt. Stable external power restarts the automatic retry cycle.
 
-The XCover programmable side key (`keyCode 1015`) toggles a rain touch lock. One press blocks application touch while projection, display, and audio continue; a second press restores touch. Restarting the app always returns to unlocked input.
+The orange XCover key toggles rain touch lock with a single press. Projection, display, and audio continue while app touch is blocked. Enable **Button shortcuts** for double-press display sleep, single-press wake, and the power menu on hold and release. See the [orange key setup and gestures](docs/user-guide.md#rain-touch-lock-and-button-shortcuts).
 
 ### Dedicated receiver launcher
 

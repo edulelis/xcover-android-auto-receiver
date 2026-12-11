@@ -213,15 +213,19 @@ No app needs to be opened on the projecting phone. Android Auto may move that ph
 
 When external power is removed, the configured XCover does not shut down immediately. Its display times out after 30 seconds, then Android may enter Light Doze and Deep Doze. Automatic Bluetooth wake retries stop while unplugged so the parked receiver does not repeatedly wake the wireless subsystem. The **Connect** action remains available for an explicit manual attempt. Applying stable external power wakes the display, reopens the receiver app, and restarts automatic Android Auto retries.
 
-### Rain touch lock
+### Rain touch lock and button shortcuts
 
-The XCover programmable side key reports `keyCode 1015` to this app:
+Press the orange XCover key once to block app touch and show **Touch locked**. Press once again to restore touch and briefly show **Touch enabled**. Projection, audio, and the display continue while touch is blocked. The rain lock resets when the app restarts. Android continues to handle gestures outside the app.
 
-- first press: block app touch and show **Touch locked**;
-- second press: restore touch and briefly show **Touch enabled**;
-- app process restart: always return to unlocked touch.
+On Android 9 or later, open receiver **Settings → Device → Button shortcuts** and enable **Open Headunit Button shortcuts** in Android Accessibility. With the service enabled, use these gestures on receiver home, settings, or Android Auto projection while the display is awake.
 
-Projection, audio, and the display continue while touch is blocked. Android system gestures outside the app remain controlled by Android.
+| Orange key gesture | Action |
+| --- | --- |
+| One short press | Toggle rain touch lock after the double-tap window. |
+| Two quick presses | Lock Android and put the display to sleep. |
+| Hold and release | Open the system power menu. Choose your action in that menu. |
+
+On the tested XCover, press the orange key once while the display is asleep to wake it and clear the app’s rain lock. This uses the firmware’s key delivery while the display is asleep. Any configured Android screen lock still applies.
 
 ![Open Headunit receiver home with the persistent Touch Locked indicator](../artifacts/ui/readme-touch-lock-en.png)
 

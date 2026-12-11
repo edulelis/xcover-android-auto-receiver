@@ -1,7 +1,7 @@
 ---
 title: Sideloaded APK ledger
 status: maintained
-last_updated: 2026-08-06
+last_updated: 2026-12-11
 ---
 
 # Sideloaded APK ledger
@@ -139,22 +139,54 @@ A temporary downgrade to 3.1.1 was reverted. The official package is back on 3.2
 
 This path required a projector-mode companion application on the primary phone and is not part of the deployed solution.
 
-## Current receiver candidate: Open Headunit v0.4.0 (map-only)
+## Open Headunit continuous-home-background build (local receiver)
 
 | Field | Value |
 | --- | --- |
-| Purpose | Dedicated receiver with Android Auto projection only. TPMS and the fuel overlay were removed by owner decision on 2026-10-06 (purchased LEEPEE sensors never advertised even with the manufacturer app; vLinker pairing/ECE path unproven in the field) |
+| Purpose | Center the olive glow behind the motorcycle across the whole dedicated home and remove the clipped edge left by the former TPMS column |
+| Package / label | `com.andrerinas.headunitrevived.hfpslc` / Open Headunit |
+| Version | `3.2.0-hfp-slc` (`versionCode=104`) |
+| Upstream | Open Headunit commit `581a55f26fe74b2c93eae5778ddcd683eb08b113` |
+| Incremental patch SHA-256 | `0d6c8d6d2ae68fd97895d128fd8b6fed71713811e200b7f012bdee08e37b742c` |
+| APK | `tmp/apks/open-headunit-vc104-home-glow-debug.apk` |
+| APK SHA-256 | `53a0db9faa76c0928e0e44de8b2fafda3eef6c55e619fe7bd2d528f054faec8b` |
+| Signing certificate SHA-256 | `bc31e8db447636a30d2f1f97bd8ca190b110c33395d2321690a995171e72eac1` (existing Android debug identity) |
+| Verification | Pinned clean-patch build and 78 unit tests passed. The physical SM-G715U1 displayed the continuous background and all home controls at native 2340×1080 and with a temporary 2400×1080 display-size override. |
+| Install status | Installed on 2026-12-11 via `adb install -r`; the installed version and base APK digest matched. |
+| Rollback APK | `tmp/apks/open-headunit-vc103-button-shortcuts-debug.apk` |
+
+## Previous local button-shortcuts build
+
+| Field | Value |
+| --- | --- |
+| Purpose | Add the programmable-key display sleep, wake, and system power-menu shortcuts to the map-only receiver while preserving the rain touch lock |
+| Package / label | `com.andrerinas.headunitrevived.hfpslc` / Open Headunit |
+| Version | `3.2.0-hfp-slc` (`versionCode=103`) |
+| Upstream | Open Headunit commit `581a55f26fe74b2c93eae5778ddcd683eb08b113` |
+| Incremental patch SHA-256 | `029cf54446678e1dc50360b92a41cd55dde6de245e53cd2f2630fcf3dff05351` |
+| APK | `tmp/apks/open-headunit-vc103-button-shortcuts-debug.apk` |
+| APK SHA-256 | `4b03ef56752d5a9f58b20e0cf5ea0c4f26509e774a13a47a3b9e4f8794d6bab6` |
+| Signing certificate SHA-256 | `bc31e8db447636a30d2f1f97bd8ca190b110c33395d2321690a995171e72eac1` (existing Android debug identity) |
+| Verification | Pinned clean-patch build and 78 unit tests passed. ADB input on the SM-G715U1 verified rain lock, display sleep, and the visible system power menu. The owner verified display sleep and wake using the physical orange key, and the receiver log recorded both actions. |
+| Install status | Installed on 2026-12-11 with `adb install -r`; device version and digest matched. Android Accessibility service enabled for the shortcuts. Superseded on-device by version 104. |
+| Rollback APK | `tmp/apks/open-headunit-vc101-before-button-shortcuts.apk`, verified as the pre-change version 101 with SHA-256 `021a747cf7f7d9afae76e9147fcaac7f75dddcd08ad42ceaf3b452ca124b1d4c` |
+
+## Previous receiver candidate: Open Headunit v0.4.0 (map-only)
+
+| Field | Value |
+| --- | --- |
+| Purpose | Dedicated receiver with Android Auto projection only. TPMS and the fuel overlay were removed by owner decision on 2026-10-06 (purchased LEEPEE sensors never advertised even with the manufacturer app; vLinker pairing/ECE path unproven in the field). vc101 adds the unplug-sleep behavior: power removed (2 s debounce) locks the screen through a force-lock-only device admin, and the device follows its normal sleep/Doze path |
 | Package | `com.andrerinas.headunitrevived.hfpslc` |
 | Display label | `Open Headunit` |
-| Version | `3.2.0-hfp-slc` (`versionCode=100`) |
+| Version | `3.2.0-hfp-slc` (`versionCode=101`) |
 | Upstream | commit `581a55f26fe74b2c93eae5778ddcd683eb08b113` |
 | Base patch | `patches/open-headunit-hfp-slc.patch` (unchanged) |
-| Incremental patch | `patches/open-headunit-tpms-pairing.patch` (map-only state; filename kept for history) SHA-256 `65a576a4a848b3af0d344ffad19edada2cda6ba96712ed3970ec2b0c9821f588` |
-| APK SHA-256 | `ee7b36f45bc77f9e5800c5c5616f8c815169f3e4709178db3a99cc9a1ab7d281` (clean-patch build; 57 files, 1924 insertions vs upstream+hfp) |
+| Incremental patch | `patches/open-headunit-tpms-pairing.patch` (map-only + unplug sleep; filename kept for history) SHA-256 `5fa3610d0fde6515238d70d204acaa3282f4d75d319bd43ea222f0b97203aec8` |
+| APK SHA-256 | `021a747cf7f7d9afae76e9147fcaac7f75dddcd08ad42ceaf3b452ca124b1d4c` (clean-patch build) |
 | Signing certificate | Android debug certificate (same identity) |
-| Build date | 2026-10-06 |
+| Build date | 2026-10-06 (vc101) |
 | Verification | Clean-patch apply + full unit suite (TPMS/fuel tests removed) + assemble from a fresh pinned clone |
-| Current status | **Installed on the receiver on 2026-10-06** with `adb install -r`; installed `base.apk` digest matches this row (`ee7b36f4…`); version code 100 confirmed on-device; home view tree has zero TPMS bindings; Android Auto projection verified live immediately after install. An accidental install to a LAN single-board computer was detected by the model check and fully reverted (uninstalled) the same day |
+| Status | Superseded on-device on 2026-12-11. The receiver reported version 101 and its `base.apk` matched the digest above before the replacement. The earlier version 100 had live projection verified after installation on 2026-10-06. |
 
 ## Development build: fuel overlay (not installed on the receiver)
 

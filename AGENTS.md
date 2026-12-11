@@ -486,20 +486,21 @@ Do not create redundant `SCREEN_ON` auto-start loops. The app already starts aft
 - Measure battery temperature under charging, full brightness, navigation, and direct sunlight.
 - Use surge-protected vehicle power, strain relief, and weather protection.
 
-## 16. Rain touch lock
+## 16. Programmable side key and rain touch lock
 
 The XCover programmable side key reports `keyCode 1015` in the application.
 
-Required behavior:
+With the optional **Open Headunit Button shortcuts** Android accessibility service enabled on Android 9 or later, use these gestures while a receiver activity is visible and the display is awake:
 
-- first press: synchronously consume application touch and show a persistent `TOUCH LOCKED` indicator;
-- second press: restore touch immediately and show `TOUCH ENABLED` for 1.2 seconds;
-- keep Android Auto projection, audio, and the display running in both states;
-- keep the state process-local so an app crash, process death, or APK replacement always returns unlocked;
-- toggle on key release so repeated key-down events from a long press do not toggle repeatedly;
-- keep the key debugger able to observe the physical code while its debugger surface is visible.
+- Single press toggles the application touch lock after the Android double-tap window. While deciding whether the first press will lock touch, consume application touches immediately. A confirmed lock shows `TOUCH LOCKED` until released. A confirmed unlock shows `TOUCH ENABLED` for 1.2 seconds.
+- Two quick presses ask Android to lock the screen and put the display to sleep.
+- Hold and release opens Android's system power menu for the user to choose an action.
 
-Touch rejection must occur synchronously in Activity event dispatch, not only after an asynchronously rendered overlay becomes visible. Protect:
+A press delivered to the service while the display is asleep should wake the display and clear the app's touch lock. Android still controls the device lock and any required credential. The physical SM-G715U1 supported this wake path with version 103. Verify it again on other firmware or device models.
+
+With the service disabled, a single release toggles the original rain lock immediately. In both configurations, keep the rain lock process-local so a crash, process death, or APK replacement returns to unlocked touch. The rain lock itself keeps projection, audio, and the display running. Ignore repeated key-down events for gesture purposes, and keep the key debugger able to observe the physical code while its debugger surface is visible.
+
+Touch rejection must occur synchronously in Activity event dispatch, including during the double-tap window before an overlay appears. Protect:
 
 - normal application activities derived from `BaseActivity`;
 - projection activities derived from `SurfaceActivity`;
@@ -509,7 +510,7 @@ The full-screen indicator overlay is useful feedback but is not the only correct
 
 This feature blocks touch delivered to the application. Android owns system bars, notification shade, hardware power, and other global gestures. Do not claim OS-global touch suppression without a separate verified mechanism.
 
-Current evidence verifies the key mapping, home interception, persistent lock feedback, and release feedback on the physical XCover. The projection activity is contract-tested; repeat the physical interaction during a live Android Auto projection before upgrading that status to physically verified.
+Prior physical evidence covers the key mapping, home interception, persistent lock feedback, and release feedback for the original rain lock. Use the installed-state record for the verification status of the expanded gestures. Repeat the interaction during live Android Auto projection before marking that path physically verified.
 
 ## 17. BLE TPMS policy
 
